@@ -1203,7 +1203,7 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
-    parser = argparse.ArgumentParser(prog="freehand", description="An agent harness that leaves the decisions to the model. "
+    parser = argparse.ArgumentParser(prog="aksorsia" if os.environ.get("AKSORSIA_APP") else "freehand", description="An agent harness that leaves the decisions to the model. "
                                      "Run without a command for an interactive session in the current directory.")
     parser.add_argument("--version", action="version", version=f"freehand {__version__}")
     parser.add_argument("-p", "--print", dest="task", metavar="TASK", help="run TASK without the interactive UI; "

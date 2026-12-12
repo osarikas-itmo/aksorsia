@@ -5,13 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 # Published as freehand-ai because "freehand" is taken on PyPI; the command, the import package and the harness are
 # all called freehand.
-name = "freehand-ai"
+name = "aksorsia"
 dynamic = ["version"]
-description = "An agent harness that leaves the decisions to the model, including what stays in its context."
+description = "Aksorsia — Osarikas’ local-first multimodal AI workstation, based on FreeHand."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
-authors = [{ name = "Microsoft Corporation" }]
+authors = [{ name = "Osarikas" }]
 keywords = ["agent", "coding-agent", "llm", "cli", "chatgpt", "openai", "anthropic", "claude"]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -29,11 +29,10 @@ requires-python = ">=3.10"
 dependencies = ["prompt_toolkit>=3.0.43", "rich>=13.7", "anthropic>=1.13,<2"]
 
 [project.urls]
-Homepage = "https://github.com/microsoft/FreeHand"
-Issues = "https://github.com/microsoft/FreeHand/issues"
+Upstream = "https://github.com/microsoft/FreeHand"
 
 [project.scripts]
-freehand = "freehand.cli:main"
+aksorsia = "aksorsia.cli:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pyflakes>=3"]
@@ -41,12 +40,13 @@ copilot = ["microsoft-copilot-sdk==2.0.6; python_version >= '3.11'"]
 vertex = ["google-auth[requests]>=2,<3"]
 
 [tool.setuptools.dynamic]
-version = { attr = "freehand.__version__" }
+version = { attr = "aksorsia.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
+aksorsia = ["skills/*/SKILL.md"]
 freehand = ["prompt.md", "model-icons.json", "model-icons.LICENSE", "model-metadata.json", "runtime/*.sh", "web/*"]
 
 [tool.pytest.ini_options]
