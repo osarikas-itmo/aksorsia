@@ -1108,6 +1108,9 @@ class Agent:
         if mode == "google":
             return _auth.google_token(force_refresh), "google"
         if plan_signs(self.cfg):
+            if os.environ.get("AKSORSIA_APP") == "1" and (
+                    str(self.cfg.get("api_base") or self.provider.api_base).rstrip("/") != self.provider.api_base):
+                raise _auth.NeedLogin("ChatGPT plan sign-in requires the official OpenAI Responses endpoint.")
             if getattr(self, "_chatgpt_account", None) is None:
                 self._chatgpt_account = _auth.Store().load().get("active")
             return _auth.Store(account_id=self._chatgpt_account).access_token(force_refresh), "chatgpt"

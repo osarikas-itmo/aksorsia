@@ -364,7 +364,7 @@ def login(store: Store, *, new_account: bool = False, port: int = DEFAULT_PORT,
     host_id = store.host_id()
     existing = store.load()["accounts"].get(account_id) if account_id is not None else (
         None if new_account else store.active())
-    if account_id is not None and not existing:
+    if account_id is not None and not (existing and existing.get("client_id") and existing.get("subject")):
         raise AuthError("unknown account registration")
     reauth = bool(existing and existing.get("client_id"))
     client_id = existing["client_id"] if reauth else DYNAMIC_CLIENT_ID
@@ -413,6 +413,9 @@ def login(store: Store, *, new_account: bool = False, port: int = DEFAULT_PORT,
     claims = check_id_token(token["id_token"], issued, nonce)
     if reauth and existing.get("subject") and claims["sub"] != existing["subject"]:
         raise AuthError("signed in as a different account; use `freehand login --new-account` to add it")
+    # A saved-profile switch must obtain plan permission anew. Never inherit a stale grant.
+    if account_id is not None and PLAN_SCOPE not in str(token.get("scope") or "").split():
+        raise AuthError("ChatGPT plan usage was not granted; the active profile has not changed.")
     with store._locked():
         data = store.load()
         key = next((k for k, a in data["accounts"].items()

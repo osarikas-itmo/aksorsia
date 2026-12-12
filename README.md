@@ -44,6 +44,8 @@ aksorsia desktop          # отдельное приложение; также 
 aksorsia                 # исходный интерактивный CLI, с данными Aksorsia
 aksorsia web              # интерфейс в браузере
 aksorsia --version
+aksorsia accounts         # локальные профили и разрешение на использование плана
+aksorsia swap             # ручной выбор через официальный вход ChatGPT
 aksorsia media --help
 aksorsia media inspect /path/to/clip.mp4
 aksorsia media sample /path/to/clip.mp4 --out /tmp/clip-review --duration 10 --frames 8

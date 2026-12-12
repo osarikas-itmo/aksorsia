@@ -32,6 +32,9 @@ def main(argv: list[str] | None = None) -> int:
     if raw and raw[0] == "update":
         print("Aksorsia updates are local Git merges. See docs/aksorsia/UPSTREAM.md; no upstream binary installed.")
         return 0
+    if raw and raw[0] in ("accounts", "swap"):
+        from aksorsia.profile_cli import main as profile_main
+        return profile_main(raw)
     if raw and raw[0] == "desktop":
         from aksorsia.desktop import main as desktop_main
         return desktop_main(raw[1:])
@@ -40,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
         return media_main(raw[1:])
     if raw in (["--help"], ["-h"]):
         print("Aksorsia — Osarikas' AI workstation\n"
-              "Extra commands: desktop [--smoke], media {inspect,sample,transcribe}.\n"
+              "Extra commands: accounts [--show-email], swap [NUMBER], desktop [--smoke], media {inspect,sample,transcribe}.\n"
               "State: ~/.aksorsia (override: AKSORSIA_HOME).\n")
     from freehand.cli import main as upstream_main
     return upstream_main() if argv is None else upstream_main(raw)
