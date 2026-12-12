@@ -25,3 +25,7 @@ Use the media-review skill to actually inspect frames. QC success is not a visua
 Do not start Voice Studio, download weights or run GPU/TTS/ASR jobs merely to discover the integration.
 On 16 GiB RAM, unload speech generation before ASR; do not run both concurrently by default.
 The existing studio has its own Skills; consult those instead of duplicating its production recipes.
+
+## Russian production dialogue (only on request)
+
+Use the existing local Voice Studio, not a second model service. Read `~/voice-studio/docs/QUALITY.md`. Resolve actor IDs in the **active** database, pin source SHA and transcript for approved takes. With the studio already running: `aksorsia voice render scenario.json --out NEW_DIR [--unix SOCKET]`. One POST, then automatic polling/export. Read `report.json` first; do not dump WAV, all metrics, scripts or profile data into chat. Retain the job ID if interrupted. `mix.wav`, numbered WAV and `timings.json` feed `dialogueMouthAt`; alternative WAVs are not automatic approvals. Review only flagged clips first; never equate ASR, pitch or a clean report with listening. Avoid RVC or derived audio as a new profile without explicit direction and publication rights.

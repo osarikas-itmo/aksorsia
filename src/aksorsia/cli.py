@@ -38,12 +38,31 @@ def main(argv: list[str] | None = None) -> int:
     if raw and raw[0] == "desktop":
         from aksorsia.desktop import main as desktop_main
         return desktop_main(raw[1:])
+    if raw and raw[0] == "voice":
+        import argparse
+        import subprocess
+        parser = argparse.ArgumentParser(prog="aksorsia voice", description="Render locally using a running Voice Studio.")
+        parser.add_argument("command", choices=["render"])
+        parser.add_argument("script", type=Path)
+        parser.add_argument("--out", type=Path, required=True)
+        parser.add_argument("--timeout", type=int, default=3600)
+        parser.add_argument("--unix", type=Path)
+        args = parser.parse_args(raw[1:])
+        studio = Path.home() / "voice-studio"
+        if not (studio / "studio/production.py").is_file():
+            parser.error("Voice Studio client not found in ~/voice-studio")
+        command = [sys.executable, "-m", "studio.production"]
+        if args.unix:
+            command.extend(["--unix", str(args.unix.resolve())])
+        command.extend(["render", str(args.script.resolve()), "--out", str(args.out.resolve()),
+                        "--timeout", str(args.timeout)])
+        return subprocess.run(command, cwd=studio).returncode
     if raw and raw[0] == "media":
         from aksorsia.media_cli import main as media_main
         return media_main(raw[1:])
     if raw in (["--help"], ["-h"]):
         print("Aksorsia — Osarikas' AI workstation\n"
-              "Extra commands: accounts [--show-email], swap [NUMBER], desktop [--smoke], media {inspect,sample,transcribe}.\n"
+              "Extra commands: accounts [--show-email], swap [NUMBER], desktop [--smoke], media {inspect,sample,transcribe}, voice render.\n"
               "State: ~/.aksorsia (override: AKSORSIA_HOME).\n")
     from freehand.cli import main as upstream_main
     return upstream_main() if argv is None else upstream_main(raw)

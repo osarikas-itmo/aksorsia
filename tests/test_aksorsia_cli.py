@@ -31,3 +31,23 @@ def test_bundled_skills_are_available_without_user_symlinks(tmp_path, monkeypatc
     monkeypatch.setenv("AKSORSIA_APP", "1")
     names = {skill["name"] for skill in session.skills(tmp_path, project=False)}
     assert {"media-review", "zero-frame"} <= names
+
+
+def test_voice_render_forwards_absolute_paths_and_exit_code(tmp_path, monkeypatch):
+    from aksorsia.cli import main
+    monkeypatch.setenv('AKSORSIA_HOME', str(tmp_path / 'state'))
+    monkeypatch.setenv('HOME', str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    client = tmp_path / 'voice-studio/studio/production.py'
+    client.parent.mkdir(parents=True)
+    client.touch()
+    seen = []
+    def run(command, cwd):
+        seen.append((command, cwd))
+        return subprocess.CompletedProcess(command, 7)
+    monkeypatch.setattr(subprocess, 'run', run)
+    assert main(['voice','render','one scene.json','--out','export','--unix','studio.sock']) == 7
+    command, cwd = seen[0]
+    assert cwd == client.parents[1]
+    assert command[1:6] == ['-m','studio.production','--unix',str(tmp_path / 'studio.sock'),'render']
+    assert command[6:9] == [str(tmp_path / 'one scene.json'), '--out', str(tmp_path / 'export')]
