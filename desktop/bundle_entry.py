@@ -38,5 +38,5 @@ else:
     if ca_file:
         os.environ["SSL_CERT_FILE"] = ca_file
 
-    from freehand.cli import main
+    from aksorsia.cli import main
     raise SystemExit(main())

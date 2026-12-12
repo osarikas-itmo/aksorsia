@@ -49,7 +49,7 @@ const screen = {
 };
 
 const app = {
-  isPackaged: true, getPath: () => "/unused",
+  isPackaged: true, setName() {}, setPath() {}, setDesktopName() {}, getPath: () => "/unused",
   requestSingleInstanceLock: () => false, quit() {},
   ...(platform === "darwin" ? { dock: { setBadge: (value) => badges.push(value) } } : {}),
 };

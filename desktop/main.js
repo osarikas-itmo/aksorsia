@@ -1,7 +1,7 @@
-// Freehand's desktop app: a window around `freehand web`.
+// Aksorsia's desktop app: a window around `freehand web`.
 //
 // The shell has no agent logic. It asks the bundled (or development) CLI for the browser interface's server running
-// in the background (`freehand web --background`, which starts one when there is none), and shows its page. The
+// in the background (`aksorsia web --background`, which starts one when there is none), and shows its page. The
 // server outlives the app: quitting it, or closing its window, leaves running turns running, and opening it again
 // shows them. The server ends by itself once idle. Sessions, settings and credentials are the terminal's, in
 // ~/.freehand.
@@ -11,6 +11,13 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
+app.setName("Aksorsia");
+if (process.platform === "linux") app.setDesktopName("aksorsia.desktop");
+app.setPath("userData", path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"),
+  "aksorsia-desktop"));
+process.env.AKSORSIA_HOME ||= path.join(os.homedir(), ".aksorsia");
+process.env.FREEHAND_HOME = process.env.AKSORSIA_HOME;
+
 const ICON = path.join(__dirname, "build", "icon.png");
 // macOS draws an icon as it is given, so the Dock's has the margin every Mac icon has; the full one would look large
 const DOCK_ICON = path.join(__dirname, "build", "icon-mac.png");
@@ -18,7 +25,7 @@ const DEVELOPMENT = !app.isPackaged || Boolean(require("./package.json").freehan
 const SMOKE = process.env.FREEHAND_DESKTOP_SMOKE === "1";   // load the page, report, quit: for checking a build
 const recovery = require("./recovery");
 const { createNotices } = require("./notice");
-const INSTALL = "curl -LsSf https://raw.githubusercontent.com/microsoft/FreeHand/main/install.sh | sh";
+const INSTALL = "cd ~/aksorsia && uv sync --extra dev && ./install-aksorsia.sh";
 let win = null;
 let unseenTurns = 0;
 let serviceBin = null, restarting = null, serviceStale = false;
@@ -27,21 +34,21 @@ let allowedOrigin = null;                             // updated whenever keepSe
 
 // An app started from the Finder or a launcher does not get the shell's PATH, so the usual install locations are
 // looked at too. FREEHAND_BIN names the command outright.
-function findFreehand() {
-  if (process.env.FREEHAND_BIN) return process.env.FREEHAND_BIN;
+function findAksorsia() {
+  if (process.env.AKSORSIA_BIN) return process.env.AKSORSIA_BIN;
   if (!app.isPackaged) {
     const local = path.join(__dirname, "..", ".venv", process.platform === "win32" ? "Scripts" : "bin",
-      process.platform === "win32" ? "freehand.exe" : "freehand");
+      process.platform === "win32" ? "aksorsia.exe" : "aksorsia");
     try { fs.accessSync(local, fs.constants.X_OK); return local; } catch { /* use the installed CLI */ }
   }
-  const bundled = path.join(process.resourcesPath || __dirname, "freehand", "freehand");
+  const bundled = path.join(process.resourcesPath || __dirname, "aksorsia", "aksorsia");
   try { fs.accessSync(bundled, fs.constants.X_OK); return bundled; } catch { /* development checkout */ }
   const chosen = readState().cli;
   if (chosen) { try { fs.accessSync(chosen, fs.constants.X_OK); return chosen; } catch { /* moved */ } }
   const dirs = [...(process.env.PATH || "").split(path.delimiter), path.join(os.homedir(), ".local", "bin"),
                 "/opt/homebrew/bin", "/usr/local/bin"];
   for (const dir of dirs) {
-    const candidate = path.join(dir, "freehand");
+    const candidate = path.join(dir, "aksorsia");
     try {
       fs.accessSync(candidate, fs.constants.X_OK);
       return candidate;
@@ -106,7 +113,7 @@ function startServer(bin) {
           throw new Error("The CLI returned an invalid local service address.");
         resolve({ url: url.href, stale: server.stale === true });
       } catch {
-        reject(new Error(err.trim() || `freehand web --background exited with status ${code}`));
+        reject(new Error(err.trim() || `aksorsia web --background exited with status ${code}`));
       }
     });
   });
@@ -214,7 +221,7 @@ function createWindow(url) {
     width: bounds.width || 1280, height: bounds.height || 860, x: bounds.x, y: bounds.y, minWidth: 420,
     // shown once the page has drawn its first frame, never as an empty window first; until then, and while it is
     // resized, the window is the colour of the system's appearance
-    minHeight: 480, show: false, title: "Freehand", icon: ICON,
+    minHeight: 480, show: false, title: "Aksorsia", icon: ICON,
     backgroundColor: nativeTheme?.shouldUseDarkColors ? "#0f0f11" : "#ffffff",
     // on macOS the page draws its own top edge and the window's buttons sit in the sidebar
     ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" } : {}),
@@ -232,7 +239,7 @@ function createWindow(url) {
     if (app.dock) app.dock.setBadge("");
     win.flashFrame(false);
   });
-  // The window shows Freehand's own page and nothing else: links the model writes open in the browser.
+  // The window shows Aksorsia's own page and nothing else: links the model writes open in the browser.
   win.webContents.setWindowOpenHandler(({ url: target }) => {
     if (/^https?:\/\//.test(target)) shell.openExternal(target);
     return { action: "deny" };
@@ -296,7 +303,7 @@ ipcMain.on("focus", (event) => {                     // a notification of the pa
   win.show();
   win.focus();
 });
-// A turn ended out of sight, with notifications on: Freehand's own card (notice.js), which needs no signature.
+// A turn ended out of sight, with notifications on: Aksorsia's own card (notice.js), which needs no signature.
 const notices = createNotices({ BrowserWindow, screen, platform: process.platform, onOpen(id) {
   if (!win) return;
   if (win.isMinimized()) win.restore();
@@ -307,7 +314,7 @@ const notices = createNotices({ BrowserWindow, screen, platform: process.platfor
 ipcMain.on("notify", (event, title, body, id, look) => {
   if (!trusted(event) || !win || win.isFocused()) return;
   look = look && typeof look === "object" ? look : {};
-  void notices.show({ title: String(title || "Freehand").slice(0, 200), body: String(body || "").slice(0, 500),
+  void notices.show({ title: String(title || "Aksorsia").slice(0, 200), body: String(body || "").slice(0, 500),
                       id: String(id || ""), ok: Boolean(look.ok), dark: Boolean(look.dark),
                       lang: String(look.lang || "en").slice(0, 16) });
 });
@@ -390,7 +397,7 @@ async function restartService(stop = true, bin = serviceBin) {
 async function launchWithRecovery() {
   let error = "";
   while (true) {
-    serviceBin = findFreehand();
+    serviceBin = findAksorsia();
     if (serviceBin) {
       try {
         const server = await startServer(serviceBin);
@@ -402,17 +409,17 @@ async function launchWithRecovery() {
         if (!DEVELOPMENT && !SMOKE) setTimeout(() => checkUpdates(), 15000);
         return;
       } catch (failure) { error = failure.message; }
-    } else error = "The bundled CLI is missing. Reinstall Freehand, or choose an existing CLI for development.";
-    const answer = await dialog.showMessageBox({ type: "error", title: "Freehand recovery",
+    } else error = "The bundled CLI is missing. Reinstall Aksorsia, or choose an existing CLI for development.";
+    const answer = await dialog.showMessageBox({ type: "error", title: "Aksorsia recovery",
       message: "The local service could not start",
       detail: error + "\n\nConversations and credentials were not removed.",
       buttons: ["Retry", "Choose CLI…", "Open data folder", "Installation help", "Quit"], defaultId: 0, cancelId: 4 });
     if (answer.response === 4) { app.quit(); return; }
     if (answer.response === 1) {
-      const chosen = await dialog.showOpenDialog({ title: "Choose the freehand executable", properties: ["openFile"] });
+      const chosen = await dialog.showOpenDialog({ title: "Choose the aksorsia executable", properties: ["openFile"] });
       if (!chosen.canceled && chosen.filePaths[0]) remember({ cli: chosen.filePaths[0] });
     }
-    if (answer.response === 2) await shell.openPath(process.env.FREEHAND_HOME || path.join(os.homedir(), ".freehand"));
+    if (answer.response === 2) await shell.openPath(process.env.AKSORSIA_HOME || path.join(os.homedir(), ".aksorsia"));
     if (answer.response === 3) await dialog.showMessageBox({ type: "info", message: "Development installation",
       detail: "Released builds include the CLI. For a source checkout, install it with:\n\n" + INSTALL });
   }
@@ -450,6 +457,10 @@ ipcMain.handle("ack-ui-state", (event, changes) => {
 });
 let installedUpdates = null;
 async function checkUpdates() {
+  return { message: "Aksorsia uses local Git updates; no upstream updater is enabled." };
+}
+
+async function upstreamCheckUpdatesDisabled() {
   if (DEVELOPMENT) return { message: "Updates are available in installed releases, not development builds." };
   if (!installedUpdates) {
     const metadata = require("./package.json");
@@ -475,7 +486,7 @@ async function checkUpdates() {
 }
 ipcMain.handle("check-updates", (event) => {
   if (!trusted(event)) throw new Error("Untrusted window");
-  return checkUpdates();
+  return { message: "Aksorsia updates are local Git merges. No upstream auto-updater is enabled." };
 });
 
 ipcMain.handle("set-shortcuts", (event, keys) => {

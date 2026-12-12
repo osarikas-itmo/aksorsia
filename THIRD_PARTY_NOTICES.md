@@ -168,3 +168,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Aksorsia identity assets
+
+Aksorsia's supplied A mark was provided by Osarikas in `Downloads/aksorsia-logo` for use in this application.
+The original files are preserved under `assets/brand/supplied` without modification.
+The personal Minecraft skin was obtained from Mojang's public profile/texture service for nickname Osarikas,
+UUID `3f58626f38db4665a514039a6504f5ac`. Provenance is recorded in `assets/brand/source.json`.
+The skin and Minecraft identity are not claimed as Microsoft/OpenAI endorsement or as a Minecraft UI theme.
+Aksorsia does not claim ownership of Minecraft trademarks. Review art provenance before any public release.

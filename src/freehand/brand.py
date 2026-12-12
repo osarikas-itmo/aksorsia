@@ -6,6 +6,8 @@ up over the loop, down the stem, round the lower loop and out to the right tip.
 """
 from __future__ import annotations
 
+import os
+
 from rich.style import Style
 from rich.text import Text
 
@@ -34,7 +36,11 @@ def mark(p: dict[str, str]) -> list[Text]:
     """The f, a row of the terminal per entry, each padded to WIDTH."""
     stops = meter.spectrum(p)
     rows = []
-    for cells, along in zip(MARK, ALONG):
+    drawing, positions = MARK, ALONG
+    if os.environ.get("AKSORSIA_APP") == "1":
+        drawing = ["   ▄█▄   ", "  █▀ ▀█  ", " ▄█ ▄ █▄ ", " ███████ ", " █▀   ▀█ ", "         "]
+        positions = ["".join("0" if c != " " else " " for c in row) for row in drawing]
+    for cells, along in zip(drawing, positions):
         row = Text()
         for ch, at in zip(cells, along):
             row.append(ch, Style(color=meter.ramp(stops, _SCALE.index(at) / (len(_SCALE) - 1))) if ch != " " else None)
@@ -45,14 +51,14 @@ def mark(p: dict[str, str]) -> list[Text]:
 
 def slogan(p: dict[str, str]) -> Text:
     """The slogan, slanted as the logo sets it and in grey: the mark beside it is the one place the spectrum is."""
-    return Text(SLOGAN, style=Style(color=p["dim"], italic=True))
+    return Text("Your work. Your tools. Your context." if os.environ.get("AKSORSIA_APP") == "1" else SLOGAN, style=Style(color=p["dim"], italic=True))
 
 
 def banner(p: dict[str, str], version: str, lines: list[Text], drawn: bool = True) -> list[Text]:
     """The welcome, a Text per row: the mark with the name, the slogan and *lines* (what this session is) beside it.
     Without *drawn* (a terminal that cannot show braille) the same text stands alone."""
     head = Text()
-    head.append(NAME, style="bold")
+    head.append("Aksorsia" if os.environ.get("AKSORSIA_APP") == "1" else NAME, style="bold")
     head.append(f"  v{version}", style="dim")
     beside = [Text(), head, slogan(p), Text(), *lines]
     if not drawn:

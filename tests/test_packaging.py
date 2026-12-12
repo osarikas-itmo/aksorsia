@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 import freehand
+import aksorsia
 from freehand import acp_mcp, cli, mcp, session
 from freehand.runtime import agent
 from test_mcp import STDIO_SERVER
@@ -21,9 +22,9 @@ def test_runtime_and_desktop_versions_match_the_package():
     desktop = Path(__file__).resolve().parents[1] / "desktop"
     package = json.loads((desktop / "package.json").read_text())
     lock = json.loads((desktop / "package-lock.json").read_text())
-    assert package["version"] == freehand.__version__
-    assert lock["version"] == freehand.__version__
-    assert lock["packages"][""]["version"] == freehand.__version__
+    assert package["version"] == aksorsia.__version__
+    assert lock["version"] == aksorsia.__version__
+    assert lock["packages"][""]["version"] == aksorsia.__version__
 
 
 DEBIAN_CA = "/etc/ssl/certs/ca-certificates.crt"

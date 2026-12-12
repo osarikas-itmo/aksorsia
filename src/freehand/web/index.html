@@ -4,25 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Freehand</title>
+<title>Aksorsia</title>
 <script src="/auth.js"></script>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/workbench.css">
 <link rel="stylesheet" href="/panels.css">
 <link rel="stylesheet" href="/file-icons.css">
+<link rel="stylesheet" href="/aksorsia.css">
 </head>
 <body>
-<script src="/pen.js"></script>
-<script src="/splash.js"></script>
-<script src="/welcome-motion.js"></script>
+
 <div id="app">
   <aside id="side" aria-label="Sessions">
     <div class="drag"></div>
     <div class="brand">
       <span class="logo">
-        <img class="on-light" src="logo-on-light.svg" alt="Freehand">
-        <img class="on-dark" src="logo-on-dark.svg" alt="Freehand">
+        <img class="on-light" src="logo-on-light.svg" alt="Aksorsia">
+        <img class="on-dark" src="logo-on-dark.svg" alt="Aksorsia">
       </span>
       <span class="brand-tools">
         <button id="hide-side" class="icon" type="button" aria-label="Hide the sidebar"></button>
@@ -64,6 +63,7 @@
       <div id="session-search" hidden></div>
     </nav>
     <footer class="side-foot">
+      <button id="aksorsia-studio" class="quiet" type="button">Workstation</button>
       <button id="settings" class="quiet" type="button"><span>Settings</span></button>
       <span id="service-wrap" hidden>
         <button id="service" class="quiet" type="button" aria-describedby="service-card"></button>
@@ -144,5 +144,6 @@
 <script src="/workbench.js"></script>
 <script src="/terminal.js"></script>
 <script src="/panels.js"></script>
+<script src="/aksorsia.js"></script>
 </body>
 </html>

@@ -76,24 +76,24 @@ async function check() {
   assert.equal(await upstream.text(), "data: hi\n");
 
   const main = fs.readFileSync(path.join(__dirname, "..", "desktop", "main.js"), "utf8");
-  const accessible = new Set(["/repo/.venv/bin/freehand", "/resources/freehand/freehand", "/installed/freehand"]);
+  const accessible = new Set(["/repo/.venv/bin/aksorsia", "/resources/aksorsia/aksorsia", "/installed/aksorsia"]);
   const context = vm.createContext({ __dirname: "/repo/desktop", path, os, app: { isPackaged: false },
     process: { env: { PATH: "/installed" }, platform: "darwin", resourcesPath: "/resources" },
     fs: { constants: { X_OK: 1 }, accessSync(file) { if (!accessible.has(file)) throw new Error("missing"); } },
     readState: () => ({}),
   });
-  vm.runInContext(main.slice(main.indexOf("function findFreehand()"), main.indexOf("const statePath =")), context);
-  const cli = () => vm.runInContext("findFreehand()", context);
-  assert.equal(cli(), "/repo/.venv/bin/freehand");
-  context.process.env.FREEHAND_BIN = "/explicit/freehand";
-  assert.equal(cli(), "/explicit/freehand");
-  delete context.process.env.FREEHAND_BIN;
+  vm.runInContext(main.slice(main.indexOf("function findAksorsia()"), main.indexOf("const statePath =")), context);
+  const cli = () => vm.runInContext("findAksorsia()", context);
+  assert.equal(cli(), "/repo/.venv/bin/aksorsia");
+  context.process.env.AKSORSIA_BIN = "/explicit/aksorsia";
+  assert.equal(cli(), "/explicit/aksorsia");
+  delete context.process.env.AKSORSIA_BIN;
   context.app.isPackaged = true;
-  assert.equal(cli(), "/resources/freehand/freehand");
+  assert.equal(cli(), "/resources/aksorsia/aksorsia");
   context.app.isPackaged = false;
-  accessible.delete("/repo/.venv/bin/freehand");
-  accessible.delete("/resources/freehand/freehand");
-  assert.equal(cli(), "/installed/freehand");
+  accessible.delete("/repo/.venv/bin/aksorsia");
+  accessible.delete("/resources/aksorsia/aksorsia");
+  assert.equal(cli(), "/installed/aksorsia");
 
   let setShortcuts, remembered;
   const shortcuts = vm.createContext({ trusted: () => true, buildMenu() {},

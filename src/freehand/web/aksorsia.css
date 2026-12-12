@@ -1,0 +1,83 @@
+/* Aksorsia: graphite, mineral green, deliberate spacing. Minecraft belongs only in the mark. */
+:root { --accent: #287766; --violet: #287766; --pink: #287766;
+  --spectrum: linear-gradient(90deg, #287766, #7d9c8b); --select: #28776626; }
+:root[data-theme="dark"] { --bg: #111617; --side: #151b1c; --raised: #1a2223; --ink: #e6eceb;
+  --soft: #c1ccca; --muted: #91a4a0; --faint: #718380; --hair: #2b3736; --codebg: #131b1c;
+  --accent: #83bba5; --violet: #83bba5; --pink: #83bba5; --select: #83bba528;
+  --spectrum: linear-gradient(90deg, #608b7c, #a4c4ae); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111617; --side: #151b1c; --raised: #1a2223; --ink: #e6eceb; --hair: #2b3736;
+  --soft: #c1ccca; --muted: #91a4a0; --faint: #718380; --codebg: #131b1c;
+  --accent: #83bba5; --violet: #83bba5; --pink: #83bba5; --spectrum: linear-gradient(90deg,#608b7c,#a4c4ae); } }
+.brand .logo { width: 161px; }
+.welcome-brand { max-width: 310px; margin-inline: auto; }
+.welcome-brand img { width: 100%; }
+.welcome .aksorsia-tagline { font-family: var(--sans); font-size: clamp(18px, 2.4vw, 25px);
+  font-weight: 450; letter-spacing: -.5px; margin-top: 20px; color: var(--soft); }
+.aksorsia-caption { color: var(--muted); font: 10px/1.6 var(--mono); letter-spacing: .12em; margin: 0 0 28px; }
+.aksorsia-player { display: block; width: 100%; max-height: 65vh; margin: 20px auto; border-radius: 6px;
+  background: #101515; }
+#aksorsia-dialog { background: var(--bg); color: var(--ink); width: min(840px, calc(100vw - 24px));
+  max-height: calc(100dvh - 40px); border: 1px solid var(--hair); border-radius: 12px; padding: 0;
+  box-shadow: var(--shadow); overflow: auto; }
+#aksorsia-dialog::backdrop { background: #0008; }
+.ax-heading { display: flex; align-items: center; gap: 12px; padding: 22px 24px; border-bottom: 1px solid var(--hair); }
+.ax-heading img { width: 40px; height: 40px; }
+.ax-heading h2 { font-size: 19px; margin: 0; letter-spacing: -.5px; }
+.ax-heading p { color: var(--muted); margin: 0; font-size: 12px; }
+.ax-heading button { margin-left: auto; }
+.ax-tabs { display: flex; gap: 8px; padding: 16px 24px 0; }
+.ax-tabs button[aria-selected="true"] { background: var(--select); color: var(--accent); }
+.ax-body { padding: 20px 24px 28px; }
+.ax-body h3 { margin: 0 0 10px; font-size: 16px; }
+.ax-body p { color: var(--muted); }
+.ax-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(170px,1fr)); gap: 12px; margin-block: 14px; }
+.ax-card { padding: 16px; border: 1px solid var(--hair); border-radius: 8px; background: var(--raised); }
+.ax-card h4 { margin: 0 0 4px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.ax-metric { font: 23px/1.5 var(--mono); }
+.ax-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-block: 12px; }
+.ax-row input, .ax-row select { border: 1px solid var(--hair); background: var(--raised); border-radius: 5px;
+  padding: 6px 8px; max-width: 100%; }
+.ax-row input[type="number"] { width: 80px; }
+.ax-info { padding: 12px 14px; border-left: 2px solid var(--accent); background: var(--raised);
+  border-radius: 0 6px 6px 0; color: var(--soft); margin-block: 14px; font-size: 12px; }
+.ax-error { color: var(--red); white-space: pre-wrap; }
+.ax-profile { border: 1px solid var(--hair); border-radius: 8px; padding: 16px; margin-block: 12px; }
+.ax-profile.active { border-left: 3px solid var(--accent); }
+.ax-profile strong { display: block; }
+.ax-profile small { color: var(--muted); }
+.ax-status { min-height: 22px; color: var(--muted); font-size: 12px; }
+.ax-report { max-height: 240px; overflow: auto; white-space: pre-wrap; font: 11px/1.5 var(--mono); }
+@media (prefers-reduced-motion: reduce) { .ax-heading img, .welcome-brand img, .brand img { animation: none; } }
+/* Twelve textured planes: a solid 8×8 head and its transparent outer hat layer. CSS 3D, no WebGL/GPU renderer. */
+.ax-head-scene { --head-size: 32px; width: calc(var(--head-size) * 1.65); height: calc(var(--head-size) * 1.65);
+  display: inline-flex; align-items: center; justify-content: center; perspective: 320px; flex: none; }
+.ax-head-cube { display: block; position: relative; width: var(--head-size); height: var(--head-size);
+  transform-style: preserve-3d; transform: rotateX(-16deg) rotateY(-26deg); animation: ax-head-turn 18s linear infinite; }
+.ax-head-shell { position: absolute; width: var(--head-size); height: var(--head-size); left: 0; top: 0;
+  transform-style: preserve-3d; }
+.ax-head-hat { transform: scale3d(1.125,1.125,1.125); }
+.ax-face { position: absolute; display: block !important; width: 100% !important; height: 100%; inset: 0;
+  image-rendering: pixelated; backface-visibility: hidden; }
+.ax-face-front { transform: translateZ(calc(var(--head-size) / 2)); }
+.ax-face-back { transform: rotateY(180deg) translateZ(calc(var(--head-size) / 2)); }
+.ax-face-left { transform: rotateY(90deg) translateZ(calc(var(--head-size) / 2)); }
+.ax-face-right { transform: rotateY(-90deg) translateZ(calc(var(--head-size) / 2)); }
+.ax-face-top { transform: rotateX(90deg) translateZ(calc(var(--head-size) / 2)); }
+.ax-face-bottom { transform: rotateX(-90deg) translateZ(calc(var(--head-size) / 2)); }
+@keyframes ax-head-turn { from { transform: rotateX(-16deg) rotateY(-26deg); }
+  to { transform: rotateX(-16deg) rotateY(334deg); } }
+.brand .logo { display: flex; align-items: center; gap: 8px; overflow: visible; }
+.ax-wordmark { font-weight: 600; letter-spacing: -.7px; color: var(--ink); font-size: 23px; }
+.welcome-brand { display: flex; align-items: center; justify-content: center; gap: 20px; overflow: visible; }
+.welcome-brand .ax-head-scene { --head-size: 60px; }
+.welcome-brand .ax-wordmark { font-size: 42px; letter-spacing: -1.6px; }
+.ax-heading .ax-head-scene { --head-size: 25px; }
+body.ax-inactive .ax-head-cube { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .ax-head-cube { animation: none; } }
+.brand img.ax-app-mark { display: block; width: 28px; height: 28px; object-fit: contain; }
+.ax-media-label { color: var(--muted); font: 10px/1.5 var(--mono); margin-inline-start: 6px; }
+.ax-limit-card { margin-block: 16px; padding: 18px; border: 1px solid var(--hair); border-left: 3px solid var(--amber);
+  border-radius: 6px; background: var(--raised); }
+.ax-limit-card p { color: var(--muted); font-size: 13px; }
+.ax-limit-card .btn { margin-right: 10px; }

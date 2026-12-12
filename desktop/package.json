@@ -1,9 +1,8 @@
 {
-  "name": "freehand-desktop",
-  "productName": "Freehand",
-  "version": "0.1.5",
-  "description": "A local-first AI workbench with a bundled Freehand CLI.",
-  "homepage": "https://github.com/microsoft/FreeHand",
+  "name": "aksorsia-desktop",
+  "productName": "Aksorsia",
+  "version": "0.2.0",
+  "description": "Aksorsia \u2014 Osarikas\u2019 local-first multimodal AI workstation",
   "license": "MIT",
   "private": true,
   "main": "main.js",
@@ -22,7 +21,7 @@
     "js-yaml": "^4.3.2"
   },
   "build": {
-    "appId": "com.microsoft.freehand",
+    "appId": "io.osarikas.aksorsia",
     "files": [
       "main.js",
       "preload.js",
@@ -50,37 +49,30 @@
     "linux": {
       "icon": "build/icon.png",
       "category": "Development",
-      "maintainer": "Microsoft Corporation",
+      "maintainer": "Osarikas",
       "target": [
         "AppImage",
         "deb",
         "rpm"
-      ]
+      ],
+      "executableName": "aksorsia-desktop"
     },
     "extraResources": [
       {
-        "from": "runtime/freehand",
-        "to": "freehand",
+        "from": "runtime/aksorsia",
+        "to": "aksorsia",
         "filter": [
           "**/*"
         ]
       }
     ],
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "microsoft",
-        "repo": "FreeHand",
-        "releaseType": "draft",
-        "channel": "latest"
-      }
-    ]
+    "publish": null
   },
   "dependencies": {
     "electron-updater": "^6.6.2",
     "semver": "^7.8.6"
   },
-  "author": "Microsoft Corporation",
+  "author": "Osarikas",
   "overrides": {
     "minimatch@>=7 <11.0.1": "^11.0.10",
     "tar@<=8.0.1": "^8.0.5"
@@ -89,5 +81,6 @@
     "node": ">=22.12.0"
   },
   "freehandUpdateChannel": "preview",
-  "freehandMacSigned": false
+  "freehandMacSigned": false,
+  "homepage": "https://github.com/microsoft/FreeHand"
 }

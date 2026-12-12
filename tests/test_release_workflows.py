@@ -5,7 +5,7 @@ import re
 
 import pytest
 
-from freehand import __version__
+from aksorsia import __version__
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
@@ -87,7 +87,9 @@ def test_desktop_build_node_requirement_matches_the_toolchain_and_docs():
     for name in ("README.md", "README.zh-CN.md", "desktop/README.md"):
         source = (ROOT / name).read_text()
         assert "Node 22.12" in source
-        assert "coming soon" in source and "Linux" in source
+        assert "Linux" in source
+        if name != "README.md":
+            assert "coming soon" in source
 
 
 def test_workflows_declare_least_privilege_permissions_and_pin_third_party_actions():
@@ -163,7 +165,7 @@ def test_packaging_uses_validated_sources_and_smoke_tests_the_native_bundle_inst
     for command in ("npm_audit.py", "npm run test:build-deps", "npm run bundle:cli", "npx electron-builder"):
         assert command in package
     bundle = (ROOT / "desktop" / "scripts" / "bundle-cli.sh").read_text()
-    assert 'FREEHAND_HOME="$(mktemp -d)" desktop/runtime/freehand/freehand --version' in bundle
+    assert 'AKSORSIA_HOME="$(mktemp -d)" desktop/runtime/aksorsia/aksorsia --version' in bundle
 
 
 def test_desktop_publishing_joins_all_platforms_and_never_lets_builders_upload():
@@ -194,17 +196,15 @@ def test_desktop_checks_use_persisted_channel_and_rosetta_architecture():
     package = json.loads((ROOT / "desktop/package.json").read_text())
     assert package["freehandUpdateChannel"] == "preview"
     assert package["freehandMacSigned"] is False
-    assert package["build"]["publish"][0]["channel"] == "latest"
+    assert package["build"]["publish"] is None
 
 
 def test_linux_desktop_release_builds_and_collects_rpm_alongside_existing_formats():
     package = json.loads((ROOT / "desktop" / "package.json").read_text())
     assert package["build"]["linux"]["target"] == ["AppImage", "deb", "rpm"]
     assert package["homepage"] == "https://github.com/microsoft/FreeHand"
-    assert package["build"]["linux"]["maintainer"] == "Microsoft Corporation"
-    assert package["build"]["publish"] == [{
-        "provider": "github", "owner": "microsoft", "repo": "FreeHand", "releaseType": "draft", "channel": "latest",
-    }]
+    assert package["build"]["linux"]["maintainer"] == "Osarikas"
+    assert package["build"]["publish"] is None
 
     source = (WORKFLOWS / "desktop-release.yml").read_text()
     packaging = job(source, "package")

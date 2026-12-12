@@ -49,7 +49,7 @@ function harness(first) {
     isDestroyed() { return false; }
   }
   const context = vm.createContext({
-    __dirname: root, URL, AbortSignal, process: { env: { FREEHAND_BIN: "/fake/freehand" }, platform: "darwin" },
+    __dirname: root, URL, AbortSignal, process: { env: { AKSORSIA_BIN: "/fake/freehand" }, platform: "darwin" },
     setTimeout() { return 1; }, clearTimeout() {},
     setInterval(fn, ms) { assert.equal(ms, 60_000); h.tick = fn; },
     async fetch(url, options) {
@@ -67,7 +67,7 @@ function harness(first) {
     },
     require(name) {
       if (name === "electron") return {
-        app: { isPackaged: true, getPath: () => "/unused", requestSingleInstanceLock: () => false, quit() {} },
+        app: { isPackaged: true, setName() {}, setPath() {}, setDesktopName() {}, getPath: () => "/unused", requestSingleInstanceLock: () => false, quit() {} },
         BrowserWindow: FakeWindow, ipcMain: { on() {}, handle() {} },
       };
       if (name === "node:fs") return { readFileSync(file) {
