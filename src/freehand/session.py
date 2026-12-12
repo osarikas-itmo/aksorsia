@@ -1027,6 +1027,9 @@ def front_matter(text: str) -> dict[str, str]:
 def skill_dirs(cwd: Path, project: bool = True) -> list[Path]:
     """Where skills are looked for: the person's own, then (in a folder they trust) the repository's and cwd's."""
     dirs = [auth.home() / "skills"]
+    if os.environ.get("AKSORSIA_APP") == "1":
+        import aksorsia
+        dirs.append(Path(aksorsia.__file__).parent / "skills")
     if project:
         cwd = cwd.resolve()
         for base in dict.fromkeys([git_root(cwd) or cwd, cwd]):

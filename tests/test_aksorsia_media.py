@@ -201,3 +201,14 @@ def test_forked_session_keeps_independent_media_sources(clip, tmp_path):
     shutil.rmtree(root)
     parts = media.expand(clone, a["text"], {"provider": providers.RESPONSES})
     assert sum(p["type"] == "input_image" for p in parts) == 2
+
+
+def test_native_calls_recover_after_interrupted_or_edited_transcript():
+    p = providers.Responses()
+    call = {"type": "video_read_call", "execution": "client", "call_id": "vr1", "compression": .05}
+    items = [call, {"role": "user", "content": [{"type": "input_text", "text": "Continue"}]}]
+    assert p.pair_calls(items, "Interrupted") == 1
+    assert items[1] == {"type": "video_read_call_output", "execution": "client", "call_id": "vr1",
+                        "status": "completed", "output": "Interrupted"}
+    assert items[0]["compression"] == .05
+    assert p.pair_calls(items, "Interrupted") == 0

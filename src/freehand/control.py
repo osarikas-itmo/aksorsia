@@ -731,7 +731,11 @@ class Controller:
                 self.agent.save_meta()
 
         try:
-            status, summary = self.agent.submit(text, [p for p in parts if p], clear_cancel=False, on_cancel=stopped, resume=resume)
+            if resume:
+                status, summary = self.agent.submit(text, [p for p in parts if p], clear_cancel=False,
+                                                    on_cancel=stopped, resume=True)
+            else:
+                status, summary = self.agent.submit(text, [p for p in parts if p], clear_cancel=False, on_cancel=stopped)
         except (Cancelled, KeyboardInterrupt):
             self._said = ""
             pending = self.agent.take_pending()

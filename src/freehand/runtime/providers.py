@@ -236,20 +236,29 @@ class Responses:
         agent.items.append(self.note(text))
 
     def pair_calls(self, items: list[dict[str, Any]], text: str) -> int:
-        """Each output goes after the run of calls and outputs its call belongs to."""
-        have = {it.get("call_id") for it in items if it.get("type") == "function_call_output"}
+        """Repair function and client-native calls without changing their wire types or replay metadata."""
+        kinds = {"function_call": "function_call_output", "video_read_call": "video_read_call_output",
+                 "video_metadata_call": "video_metadata_call_output"}
+        have = {it.get("call_id") for it in items if it.get("type") in kinds.values()}
         out: list[dict[str, Any]] = []
-        pending: list[Any] = []
+        pending: list[dict[str, Any]] = []
         added = 0
         for it in items + [{}]:
-            if pending and it.get("type") not in ("function_call", "function_call_output"):
-                out += [{"type": "function_call_output", "call_id": c, "output": text} for c in pending]
+            if pending and it.get("type") not in (*kinds, *kinds.values()):
+                for call in pending:
+                    result = {"type": kinds[call["type"]], "call_id": call.get("call_id"), "output": text}
+                    if call["type"] != "function_call":
+                        result["execution"] = "client"
+                    if call["type"] == "video_read_call":
+                        result["status"] = "completed"
+                    out.append(result)
                 added += len(pending)
                 pending = []
             if it:
                 out.append(it)
-            if it.get("type") == "function_call" and it.get("call_id") not in have:
-                pending.append(it.get("call_id"))
+            if it.get("type") in kinds and it.get("call_id") not in have and (
+                    it["type"] == "function_call" or it.get("execution") == "client"):
+                pending.append(it)
         items[:] = out
         return added
 

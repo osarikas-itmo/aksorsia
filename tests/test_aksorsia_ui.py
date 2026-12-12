@@ -102,3 +102,31 @@ def test_usage_limit_pauses_and_offers_explicit_account_settings(tmp_path, chrom
         assert not srv.requests
     finally:
         httpd.shutdown(); httpd.server_close(); srv.close()
+
+
+def test_owned_profile_handoff_can_be_enabled_from_workstation(tmp_path, chrome_page):
+    from freehand.runtime import auth
+    auth.Store().save({"active": "one", "accounts": {k: {"email": f"{k}@example.invalid", "label": f"Profile {k}",
+        "refresh_token": "test-refresh", "plan_usage": True} for k in ("one", "two", "three")}})
+    srv = FakeResponses([])
+    httpd, hub = start(tmp_path, chrome_page, srv)
+    try:
+        chrome_page.eval("window.aksorsiaStudio.open('profiles')")
+        chrome_page.wait_for("document.querySelector('#aksorsia-dialog').textContent.includes('Save handoff policy')")
+        chrome_page.eval("window.confirm=()=>true; document.querySelectorAll('#aksorsia-dialog input[type=checkbox]').forEach(c=>c.checked=true)")
+        chrome_page.eval("[...document.querySelectorAll('#aksorsia-dialog button')].find(b=>b.textContent==='Save handoff policy').click()")
+        chrome_page.wait_for("document.querySelector('#aksorsia-dialog').textContent.includes('Official OAuth handoff enabled')")
+        assert hub.handoff.config["enabled"] is True and hub.handoff.config["accounts"] == ["one", "two", "three"]
+        assert not srv.requests
+        out = Path("dist/previews"); out.mkdir(parents=True, exist_ok=True)
+        chrome_page.call("Emulation.setDeviceMetricsOverride", {"width": 1440, "height": 1050, "deviceScaleFactor": 1,
+                                                               "mobile": False})
+        shot = chrome_page.call("Page.captureScreenshot", {"format": "png"})
+        (out / "aksorsia-accounts.png").write_bytes(base64.b64decode(shot["data"]))
+        chrome_page.eval("window.aksorsiaStudio.open('media')")
+        chrome_page.wait_for("document.querySelector('#aksorsia-dialog').textContent.includes('Look. Listen.')")
+        shot = chrome_page.call("Page.captureScreenshot", {"format": "png"})
+        (out / "aksorsia-workstation.png").write_bytes(base64.b64decode(shot["data"]))
+        assert not chrome_page.exceptions
+    finally:
+        httpd.shutdown(); httpd.server_close(); srv.close()

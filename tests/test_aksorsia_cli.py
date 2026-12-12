@@ -24,3 +24,10 @@ def test_aksorsia_update_does_not_run_upstream_installer(tmp_path):
     result = subprocess.run([sys.executable, "-m", "aksorsia", "update"], env=env,
                             text=True, capture_output=True, check=True)
     assert "No upstream binary" in result.stdout or "no upstream binary" in result.stdout
+
+
+def test_bundled_skills_are_available_without_user_symlinks(tmp_path, monkeypatch):
+    from freehand import session
+    monkeypatch.setenv("AKSORSIA_APP", "1")
+    names = {skill["name"] for skill in session.skills(tmp_path, project=False)}
+    assert {"media-review", "zero-frame"} <= names

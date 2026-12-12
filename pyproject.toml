@@ -3,8 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-# Published as freehand-ai because "freehand" is taken on PyPI; the command, the import package and the harness are
-# all called freehand.
+# Aksorsia is a local independent distribution; the internal freehand package tracks upstream.
 name = "aksorsia"
 dynamic = ["version"]
 description = "Aksorsia — Osarikas’ local-first multimodal AI workstation, based on FreeHand."
