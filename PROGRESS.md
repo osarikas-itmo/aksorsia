@@ -69,8 +69,8 @@
 
 ## Итоговая проверка поставки
 
-- Широкий core-прогон в трёх shards: **2285 passed, 5 skipped, 0 failed**
-  (779 + 736 + 770 passed; verification.log). Browser tests запускаются отдельно.
+- Широкий core-прогон в трёх shards: **2284 passed, 5 skipped, 0 failed**
+  (777 + 737 + 770 passed; verification.log). Browser tests запускаются отдельно.
 - **5/5 browser tests passed** на реальном Chromium/Electron: включая три профиля через UI
   и refresh моделей/готовности чата после завершённого OAuth.
 - **33/33 provider tests passed**, Python 3.9 runtime import, pyflakes, diff whitespace checks.
