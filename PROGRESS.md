@@ -24,3 +24,25 @@
 Сохраняем ядро/интерфейсы upstream; не добавляем автоматическую ротацию аккаунтов,
 обход квот, платные API по умолчанию или фиктивные показатели. Внешние медиа — недоверенные данные.
 Локальные инструменты не равнозначны полноценному семантическому пониманию аудио/видео.
+
+## Реализация и первые проверки
+
+- Изолированная команда `aksorsia`, home `~/.aksorsia`, защита от выбора `~/.freehand`.
+- Локальный FFmpeg engine: metadata, кадры/таймкоды, peak/RMS/clipping/silence; по 2 потока,
+  один decoder job в UI, 120s/24 кадра/1280px, без сетевых протоколов и playlist-демультиплексоров.
+- Нативные Responses audio/video реализованы как opt-in только для Astra API, протестированы fake API;
+  подписочные credentials отвергаются до отправки. Реальные model calls не выполнялись.
+- Browser-upload и project-local import, inline audio/video playback с HTTP Range и scoped tickets.
+- Менеджер OAuth-регистраций: ручной выбор через OAuth, labels, pin аккаунта на весь turn,
+  локальная статистика (не остаток квоты), без ротации аккаунтов.
+- Resource dashboard и read-only discovery ZERO FRAME; два дополнительных Skills.
+- По просьбе пользователя: настоящая вращающаяся 3D-голова (12 текстурированных плоскостей,
+  отдельный hat layer), reduced-motion и пауза в скрытой вкладке. MP4/GIF — dist/previews.
+- Предоставленный пользователем знак A из Downloads/aksorsia-logo сохранён отдельно,
+  используется для иконки и навигации. Оригиналы пользователя не изменены.
+- Реальный Electron/Wayland smoke прошёл; CDP/Electron проверил 3D-вращение, reduced-motion,
+  панели, media attachment → model image parts → inline player (3 browser tests).
+- Исходные regression checks: 144 passed, 1 skipped. Дополнительные backend tests: 30 passed.
+- npm audit: только существующее reviewed upstream-исключение GHSA-c6wh-w8c3-cv3g для build-time glob 7.2.3;
+  без непросмотренных advisory. Desktop build-dependencies и 41 updater/release library test прошли.
+  Сам upstream updater в Aksorsia отключён.

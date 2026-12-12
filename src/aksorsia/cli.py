@@ -40,5 +40,11 @@ def main(argv: list[str] | None = None) -> int:
     if raw and raw[0] == "update":
         print("Aksorsia updates are local Git merges. See docs/aksorsia/UPSTREAM.md; no upstream binary installed.")
         return 0
+    if raw and raw[0] == "desktop":
+        from aksorsia.desktop import main as desktop_main
+        return desktop_main(raw[1:])
+    if raw and raw[0] == "media":
+        from aksorsia.media_cli import main as media_main
+        return media_main(raw[1:])
     from freehand.cli import main as upstream_main
     return upstream_main(raw)

@@ -276,6 +276,9 @@ class Responses:
                 kept.append(it)
         calls = [{"call_id": it.get("call_id"), "name": it.get("name"), "arguments": it.get("arguments") or "{}"}
                  for it in resp.get("output") or [] if it.get("type") == "function_call"]
+        calls += [{"native_video": it, "call_id": it.get("call_id"), "name": "video_read"}
+                  for it in resp.get("output") or []
+                  if it.get("type") in ("video_read_call", "video_metadata_call") and it.get("execution") == "client"]
         return kept, calls, text
 
     def open_calls(self, items: list[dict[str, Any]]) -> list[str]:
@@ -336,6 +339,16 @@ class Responses:
             body["prompt_cache_key"] = agent.meta["session_id"]
         if cfg.get("max_output_tokens") and not plan:            # rejected with a ChatGPT sign-in
             body["max_output_tokens"] = int(cfg["max_output_tokens"])
+        native = any(p.get("type") in ("input_audio", "input_video_reference")
+                     for it in items for p in (it.get("content") or []) if isinstance(p, dict))
+        if native:
+            if plan:
+                raise ValueError("ChatGPT plan authorization does not support audio/video inputs. Use local analysis.")
+            if cfg.get("native_media") is not True or not str(cfg["model"]).startswith("gpt-6.3-astra"):
+                raise ValueError("Native media requires explicit API opt-in and GPT-6.3 Astra.")
+            body["tools"] = [*body["tools"], {"type": "video_read", "execution": "client"}] if any(
+                p.get("type") == "input_video_reference" for it in items
+                for p in (it.get("content") or []) if isinstance(p, dict)) else body["tools"]
         return body
 
     def send(self, agent: Any, token: str | None, kind: str) -> dict[str, Any]:
@@ -377,6 +390,8 @@ class Responses:
         into, and by default only where it exists: the GPT-6 family at OpenAI itself. `mid_turn_steering`: "auto",
         true or false."""
         cfg = agent.cfg
+        if cfg.get("native_media"):
+            return False
         setting = cfg.get("mid_turn_steering", "auto")
         if setting in (False, "off") or not getattr(agent, "steerable", False) or getattr(agent, "_ws_off", False):
             return False

@@ -35,6 +35,7 @@ Upstream = "https://github.com/microsoft/FreeHand"
 aksorsia = "aksorsia.cli:main"
 
 [project.optional-dependencies]
+asr = ["faster-whisper>=1.2,<2"]
 dev = ["pytest>=8", "pyflakes>=3"]
 copilot = ["microsoft-copilot-sdk==2.0.6; python_version >= '3.11'"]
 vertex = ["google-auth[requests]>=2,<3"]

@@ -51,6 +51,7 @@ except ImportError:
     fcntl = None  # type: ignore[assignment]
 
 try:                                   # imported as freehand.runtime.agent
+    from . import media as _media
     from . import auth as _auth
     from . import providers as _providers
     from . import compaction as _compaction
@@ -59,6 +60,7 @@ try:                                   # imported as freehand.runtime.agent
     from . import calltrace as _trace
 except ImportError:                    # run as a script (container mode): its own directory holds the siblings
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import media as _media  # noqa: E402
     import auth as _auth  # noqa: E402
     import providers as _providers  # noqa: E402
     import compaction as _compaction  # noqa: E402
@@ -829,12 +831,15 @@ class Agent:
         if self._cancel.wait(seconds):
             raise Cancelled()
 
+    def user_parts(self, text: str, images: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+        return [{"type": "input_text", "text": text}, *(images or []), *_media.expand(self.h, text, self.cfg)]
+
     def queue_message(self, text: str, images: list[dict[str, Any]] | None = None) -> None:
         """Keep a whole message for the next call. Only text-only messages use the live steering transport."""
         with self._inbox_lock:
             self._inbox.append((text, list(images or [])))
             # Do not let a later text steer overtake an image waiting for the next call.
-            steer = self._steer if not any(parts for _, parts in self._inbox) else None
+            steer = self._steer if not any(parts for _, parts in self._inbox) and not _media.MARKER.search(text) else None
         if steer is not None:
             steer(text)
 
@@ -1103,7 +1108,9 @@ class Agent:
         if mode == "google":
             return _auth.google_token(force_refresh), "google"
         if plan_signs(self.cfg):
-            return _auth.Store().access_token(force_refresh), "chatgpt"
+            if getattr(self, "_chatgpt_account", None) is None:
+                self._chatgpt_account = _auth.Store().load().get("active")
+            return _auth.Store(account_id=self._chatgpt_account).access_token(force_refresh), "chatgpt"
         if mode in ("auto", "api_key"):
             key = _providers.api_key(_providers.key_env(self.cfg, self.provider))
             if key:
@@ -1380,6 +1387,13 @@ class Agent:
             cost = 0.0
             has_cost = False
             m["cost_known"] = False
+        key = getattr(self, "_chatgpt_account", None)
+        if key and m.get("auth") == "chatgpt":
+            usage = m.setdefault("account_usage", {}).setdefault(key, {"input_tokens": 0, "output_tokens": 0,
+                                                                      "model_calls": 0})
+            usage["input_tokens"] += inp
+            usage["output_tokens"] += out
+            usage["model_calls"] += 1
         m["model_calls"] += 1
         m["input_tokens"] += inp
         m["cached_tokens"] += cached
@@ -1639,7 +1653,7 @@ class Agent:
             if not resumed:
                 tf = self.h / "task.md"
                 task = tf.read_text(encoding="utf-8") if tf.exists() else "No task given."
-                self.items = [self.provider.user([{"type": "input_text", "text": task}])]
+                self.items = [self.provider.user(self.user_parts(task))]
                 self.save_transcript()
                 self.log(f"start: model={self.cfg['model']} effort={self.cfg['reasoning_effort']} "
                          f"api={self.cfg['api_base']}")
@@ -1673,7 +1687,7 @@ class Agent:
                 self._check_cancel()
                 self.load_transcript_if_edited(when="between turns")    # e.g. edited by the person with /context
                 self.flush_notes()
-                self.items.append(self.provider.user([{"type": "input_text", "text": text}, *(images or [])]))
+                self.items.append(self.provider.user(self.user_parts(text, images)))
                 self.journal("user", text=text, images=len(images or []))
                 self.meta["status"] = "running"
                 self.save_transcript()
@@ -1695,6 +1709,17 @@ class Agent:
         submit() calls this itself, under the session lock; call it only for a turn that did not go through it."""
         for call_id in self.provider.open_calls(self.items):
             self.items.append(self.provider.tool_result(call_id, "[interrupted by the user before this finished]"))
+        if self.provider.name == _providers.RESPONSES:
+            answered = {it.get("call_id") for it in self.items
+                        if it.get("type") in ("video_read_call_output", "video_metadata_call_output")}
+            pending = [it for it in self.items if it.get("type") in ("video_read_call", "video_metadata_call")
+                       and it.get("execution") == "client" and it.get("call_id") not in answered]
+            for call in pending:
+                result = {"type": call["type"] + "_output", "execution": "client", "call_id": call["call_id"],
+                          "output": "Interrupted by the user before the media read finished."}
+                if call["type"] == "video_read_call":
+                    result["status"] = "completed"
+                self.items.append(result)
         self.notes.append("[harness] the user interrupted your previous turn.")
         self.journal("interrupt")
         self.meta["status"] = "idle"
@@ -1707,6 +1732,7 @@ class Agent:
         replies without a tool call (summary = the reply; status "done" headless, "replied" interactive) or a stop
         condition is reached."""
         # Keep session-wide turn numbers while giving each run its own loop budget.
+        self._chatgpt_account = None  # one registration for the whole turn, even if another UI switches accounts
         start_turn = self.meta["turn"]
         empty_replies = 0
         progress = _progress.Reminder() if self.cfg.get("progress_updates") is True else None
@@ -1721,7 +1747,7 @@ class Agent:
             self.load_transcript_if_edited()
             self.flush_notes()
             for text, images in self.take_pending():
-                self.items.append(self.provider.user([{"type": "input_text", "text": text}, *images]))
+                self.items.append(self.provider.user(self.user_parts(text, images)))
                 self.journal("user", text=text, queued=True, images=len(images))
                 self.observe("delivered", text=text, images=images)
             m["turn"] += 1
@@ -1841,6 +1867,19 @@ class Agent:
             if resp.get("input_transformations"):        # Anthropic: thinking blocks the API dropped (e.g. after edits)
                 self.journal("input_transformations", entries=resp["input_transformations"])
             for k, call in enumerate(calls, 1):
+                if call.get("native_video"):
+                    self._check_cancel()
+                    self.observe("tool_start", name="video_read", args={"description": "Read local video segment"})
+                    if self.cfg.get("native_media") is True and not plan_signs(self.cfg):
+                        result = _media.video_result(call["native_video"], self.h)
+                    else:
+                        result = {"type": call["native_video"]["type"] + "_output", "execution": "client",
+                                  "call_id": call.get("call_id"), "output": "Native media is disabled."}
+                    self.items.append(result)
+                    m["tool_calls"] += 1
+                    self.journal("tool_call", tool="video_read", args=json.dumps(call["native_video"]))
+                    self.observe("tool_end", name="video_read", args={}, result="Local video read completed")
+                    continue
                 self._check_cancel()
                 name = call.get("name")
                 try:

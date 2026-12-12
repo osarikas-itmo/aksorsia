@@ -266,7 +266,7 @@ def validate_advanced(values: dict) -> None:
             require(type(value) is int and 0 <= value <= 100, f"{key} must be 0–100 retries.")
         elif key == "stream_idle_timeout_ms":
             require(type(value) is int and 1 <= value <= 86400000, f"{key} must be 1–86400000 milliseconds.")
-        elif key == "unbounded_connection_retries":
+        elif key in ("unbounded_connection_retries", "native_media"):
             require(type(value) is bool, f"{key} must be true or false.")
         else:
             require(isinstance(value, str) and len(value) <= 1000, f"Invalid {key}.")

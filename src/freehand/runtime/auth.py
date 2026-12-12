@@ -131,9 +131,10 @@ def get_json(url: str, token: str | None = None, timeout: float = 60) -> Any:
 class Store:
     """auth.json: {"active": <subject>, "accounts": {<subject>: record}}, plus a stable per-install host ID."""
 
-    def __init__(self, root: Path | None = None) -> None:
+    def __init__(self, root: Path | None = None, account_id: str | None = None) -> None:
         self.root = Path(root) if root else home()
         self.path = self.root / "auth.json"
+        self.account_id = account_id
 
     def load(self) -> dict[str, Any]:
         try:
@@ -173,7 +174,8 @@ class Store:
 
     def active(self) -> dict[str, Any] | None:
         data = self.load()
-        return data["accounts"].get(data["active"]) if data["active"] else None
+        key = self.account_id or data["active"]
+        return data["accounts"].get(key) if key else None
 
     def has_login(self) -> bool:
         acct = self.active()
@@ -226,7 +228,8 @@ class Store:
         seen = acct.get("access_token")
         with self._locked():
             data = self.load()                       # another process may have refreshed while we waited
-            acct = data["accounts"].get(data["active"]) if data["active"] else None
+            key = self.account_id or data["active"]
+            acct = data["accounts"].get(key) if key else None
             if not acct or not acct.get("refresh_token"):
                 raise NeedLogin("not signed in with ChatGPT; run `freehand login`")
             fresh = float(acct.get("expires_at") or 0) - REFRESH_MARGIN_S > time.time()
@@ -350,10 +353,13 @@ def check_id_token(id_token: str, client_id: str, nonce: str) -> dict[str, Any]:
 
 def login(store: Store, *, new_account: bool = False, port: int = DEFAULT_PORT,
           open_browser: Callable[[str], Any] | None = None, notify: Callable[[str], Any] = print,
-          timeout: float = 600) -> tuple[dict[str, Any], bool]:
+          timeout: float = 600, account_id: str | None = None) -> tuple[dict[str, Any], bool]:
     """Run the browser sign-in. Returns (account record, first_sign_in)."""
     host_id = store.host_id()
-    existing = None if new_account else store.active()
+    existing = store.load()["accounts"].get(account_id) if account_id is not None else (
+        None if new_account else store.active())
+    if account_id is not None and not existing:
+        raise AuthError("unknown account registration")
     reauth = bool(existing and existing.get("client_id"))
     client_id = existing["client_id"] if reauth else DYNAMIC_CLIENT_ID
     verifier = b64url(secrets.token_bytes(32))
@@ -401,15 +407,20 @@ def login(store: Store, *, new_account: bool = False, port: int = DEFAULT_PORT,
     claims = check_id_token(token["id_token"], issued, nonce)
     if reauth and existing.get("subject") and claims["sub"] != existing["subject"]:
         raise AuthError("signed in as a different account; use `freehand login --new-account` to add it")
-    data = store.load()
-    acct = data["accounts"].get(claims["sub"]) or {}
-    first = not acct.get("client_id")
-    acct.update(subject=claims["sub"], email=claims.get("email"), issuer=claims.get("iss"),
-                client_id=issued, ext_agent_host_id=host_id)
-    _apply_token_response(acct, token)
-    data["accounts"][claims["sub"]] = acct
-    data["active"] = claims["sub"]
-    store.save(data)
+    with store._locked():
+        data = store.load()
+        key = next((k for k, a in data["accounts"].items()
+                    if a.get("subject") == claims["sub"] and a.get("client_id") == issued), None)
+        if key is None:
+            key = claims["sub"] if claims["sub"] not in data["accounts"] else f"{claims['sub']}:{issued}"
+        acct = data["accounts"].get(key) or {}
+        first = not acct.get("client_id")
+        acct.update(subject=claims["sub"], email=claims.get("email"), issuer=claims.get("iss"),
+                    client_id=issued, ext_agent_host_id=host_id)
+        _apply_token_response(acct, token)
+        data["accounts"][key] = acct
+        data["active"] = key
+        store.save(data)
     return acct, first
 
 

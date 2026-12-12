@@ -43,7 +43,7 @@ from freehand.runtime.agent import plan_signs
 
 WEB = Path(__file__).resolve().parent / "web"
 TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-         ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml"}
+         ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png"}
 # every file of the page, by the address it is asked for at, read once: the page a server hands out is the one it
 # was started with, so an update on disk does not pair a new page with the old API until the server restarts
 STATIC = {"/" + ("" if p.name == "index.html" else p.name): (p.read_bytes(), TYPES[p.suffix])
@@ -62,7 +62,7 @@ def themed(page: bytes) -> bytes:
 
 PING_S = 15.0                  # a comment line this often keeps an idle event stream open through proxies and sleeps
 TICKET_TTL_S = 1800.0          # a short-lived, path-scoped ticket for URLs that cannot carry an Authorization header
-TICKET_ROUTES = frozenset({"images", "queued-images", "file", "pdf", "events"})
+TICKET_ROUTES = frozenset({"images", "queued-images", "file", "pdf", "events", "media"})
 BODY_MAX = 64_000_000          # a message may carry a few images
 IMAGE_MAX = 4_000_000          # what the terminal interface accepts for one image
 FILES_MAX = 20000              # files looked through for an @ mention
@@ -87,7 +87,9 @@ class ApiError(Exception):
 
 # A reply may point at a document, not launch a program. Unknown types can still be revealed or downloaded.
 PREVIEW_FILES = {".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".tif", ".tiff", ".bmp", ".heic"}
-OPEN_FILES = PREVIEW_FILES | {".txt", ".md", ".csv", ".tsv", ".json", ".log", ".rtf", ".docx", ".xlsx", ".pptx",
+from freehand.runtime.media import MIME as MEDIA_TYPES
+
+OPEN_FILES = PREVIEW_FILES | set(MEDIA_TYPES) | {".txt", ".md", ".csv", ".tsv", ".json", ".log", ".rtf", ".docx", ".xlsx", ".pptx",
                               ".odt", ".ods", ".odp", ".svg"}
 EDITOR_FILES = {".txt", ".md", ".markdown", ".json", ".jsonl", ".log", ".csv", ".tsv", ".yaml", ".yml", ".toml",
                 ".ini", ".cfg", ".xml", ".svg", ".css", ".scss", ".less", ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx",
@@ -150,6 +152,10 @@ def linked_file_info(path: Path) -> dict[str, Any]:
 def file_preview(path: Path) -> dict[str, Any]:
     """Only data; executable documents are served separately by HTMLPreviews."""
     info = linked_file_info(path)
+    if path.suffix.lower() in MEDIA_TYPES:
+        from freehand.runtime.media import VIDEO
+        return {**info, "kind": "video" if path.suffix.lower() in VIDEO else "audio",
+                "size": path.stat().st_size, "mime": MEDIA_TYPES[path.suffix.lower()]}
     image = path.suffix.lower() in {".png", ".jpg", ".jpeg", ".gif", ".webp"}
     if path.suffix.lower() in {".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".zip"}:
         raise ApiError(415, "This document type has no inline preview. "
@@ -635,10 +641,16 @@ class Hub:
         ready.wait(1)
         return dict(state)
 
-    def sign_in(self) -> dict[str, Any]:
+    def sign_in(self, *, new_account: bool = False, account_id: str | None = None) -> dict[str, Any]:
         """Start the ChatGPT sign-in: the browser part happens at the address returned, and settings() says when
         it is done."""
-        state: dict[str, Any] = {"url": None, "error": None, "done": False}
+        with self._signin_lock:
+            if self.signin and not (self.signin.get("done") or self.signin.get("error")):
+                return dict(self.signin)
+            if self.busy():
+                raise ApiError(409, "Stop running turns before changing the ChatGPT account.")
+            state: dict[str, Any] = {"url": None, "error": None, "done": False, "service": "chatgpt"}
+            self.signin = state
         ready = threading.Event()
 
         def opened(url: str) -> None:
@@ -647,7 +659,9 @@ class Hub:
 
         def run() -> None:
             try:
-                auth.login(auth.Store(), open_browser=opened, notify=lambda text: None)
+                auth.login(auth.Store(), open_browser=opened, notify=lambda text: None,
+                           new_account=new_account, account_id=account_id)
+                (auth.home() / "models.json").unlink(missing_ok=True)
                 state["done"] = True
             except Exception as exc:  # noqa: BLE001  (AuthError, a port in use, no network: all are told to the person)
                 state["error"] = str(exc) or exc.__class__.__name__
@@ -890,6 +904,17 @@ class Handler(BaseHTTPRequestHandler):
     def get(self, path: str, query: dict[str, str]) -> None:
         hub = self.hub
         parts = [p for p in path.split("/") if p]
+        if parts == ["api", "aksorsia", "profiles"]:
+            from aksorsia.workstation import profiles
+            self.json({**profiles(), "signin": {k: hub.signin.get(k) for k in ("url", "error", "done")}})
+            return
+        if parts == ["api", "aksorsia", "resources"]:
+            from aksorsia.workstation import resources
+            self.json(resources(hub))
+            return
+        if len(parts) == 4 and parts[:2] == ["api", "sessions"] and parts[3] == "media":
+            self.media_stream(linked_file(hub.controller(parts[2]), query.get("path", "")))
+            return
         if parts == ["api", "ticket"]:
             scope = str(query.get("scope") or "")
             if not (scope == "/api/workbench/bootstrap.js"
@@ -1090,6 +1115,47 @@ class Handler(BaseHTTPRequestHandler):
                 if inbox.put in c.listeners:
                     c.listeners.remove(inbox.put)
 
+    def media_stream(self, path: Path) -> None:
+        from freehand.runtime.media import MAX_FILE
+        if path.suffix.lower() not in MEDIA_TYPES:
+            raise ApiError(415, "Not supported audio or video.")
+        with path.open("rb") as stream:
+            size = os.fstat(stream.fileno()).st_size
+            if size > MAX_FILE:
+                raise ApiError(413, "Inline playback is limited to 256 MiB.")
+            start, end = 0, size - 1
+            raw = self.headers.get("Range")
+            if raw:
+                match = re.fullmatch(r"bytes=(\d*)-(\d*)", raw.strip())
+                valid = bool(match and any(match.groups()))
+                if valid:
+                    a, b = match.groups()
+                    if a:
+                        start, end = int(a), min(int(b), size - 1) if b else size - 1
+                    else:
+                        start = max(0, size - int(b))
+                    valid = start <= end and start < size
+                if not valid:
+                    self.reply(416, b"", "text/plain", {"Content-Range": f"bytes */{size}"})
+                    return
+            self.send_response(206 if raw else 200)
+            headers = {"Content-Type": MEDIA_TYPES[path.suffix.lower()], "Content-Length": str(max(0, end - start + 1)),
+                       "Accept-Ranges": "bytes", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+                       "Referrer-Policy": "no-referrer", "Content-Security-Policy": "sandbox; default-src 'none'"}
+            if raw:
+                headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+            for k, v in headers.items():
+                self.send_header(k, v)
+            self.end_headers()
+            stream.seek(start)
+            remaining = end - start + 1
+            while remaining > 0:
+                chunk = stream.read(min(262144, remaining))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                remaining -= len(chunk)
+
     def do_POST(self) -> None:
         self.hub.active = time.time()
         if not self.allowed(changing=True):
@@ -1112,6 +1178,20 @@ class Handler(BaseHTTPRequestHandler):
 
     def post(self, parts: list[str], data: dict[str, Any]) -> dict[str, Any]:
         hub = self.hub
+        if parts == ["api", "aksorsia", "profiles"]:
+            from aksorsia.workstation import label_profile
+            action = data.get("action")
+            if action == "label":
+                try:
+                    return label_profile(str(data.get("id") or ""), data.get("label"))
+                except ValueError as exc:
+                    raise ApiError(400, str(exc)) from None
+            if action not in ("add", "select"):
+                raise ApiError(400, "Choose add, select or label.")
+            key = str(data.get("id") or "") if action == "select" else None
+            if key is not None and key not in auth.Store().load()["accounts"]:
+                raise ApiError(404, "Unknown profile.")
+            return {"signin": hub.sign_in(new_account=action == "add", account_id=key)}
         if parts == ["api", "model-icons"]:          # the brand icons of model names, asked for in one batch
             asked = data.get("models") if isinstance(data.get("models"), list) else []
             names = [str(n)[:200] for n in asked[:1000] if n]
@@ -1187,6 +1267,14 @@ class Handler(BaseHTTPRequestHandler):
             return hub.settings(hub.location(data))
         if len(parts) == 4 and parts[:2] == ["api", "sessions"]:
             c, action = hub.controller(parts[2]), parts[3]
+            if action == "media-prepare":
+                from aksorsia.workstation import prepare
+                from freehand.runtime.media import MediaError
+                try:
+                    local = linked_file(c, str(data["path"])) if data.get("path") else None
+                    return prepare(c, data, local)
+                except MediaError as exc:
+                    raise ApiError(400, str(exc), "media") from None
             if action == "file-action":
                 path = linked_file(c, data.get("path", ""))
                 action = str(data.get("action", ""))
