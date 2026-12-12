@@ -51,7 +51,7 @@ def test_workstation_pages_and_account_empty_state(tmp_path, chrome_page):
         assert "Signal QC does not transcribe" in chrome_page.eval("document.querySelector('#aksorsia-dialog').textContent")
         chrome_page.eval("window.aksorsiaStudio.open('profiles')")
         chrome_page.wait_for("document.querySelector('#aksorsia-dialog').textContent.includes('No accounts yet')")
-        assert "automatic rotation" in chrome_page.eval("document.querySelector('#aksorsia-dialog').textContent")
+        assert "separate opt-in" in chrome_page.eval("document.querySelector('#aksorsia-dialog').textContent")
         chrome_page.eval("window.aksorsiaStudio.open('resources')")
         chrome_page.wait_for("Boolean(document.querySelector('.ax-metric'))")
         assert len(chrome_page.eval("[...document.querySelectorAll('.ax-metric')].map(n=>n.textContent)")) == 6
@@ -111,8 +111,10 @@ def test_owned_profile_handoff_can_be_enabled_from_workstation(tmp_path, chrome_
     srv = FakeResponses([])
     httpd, hub = start(tmp_path, chrome_page, srv)
     try:
-        chrome_page.eval("window.aksorsiaStudio.open('profiles')")
+        hub.signin = {"done": True, "error": None, "url": None}
+        chrome_page.eval("window.qaOverviewCalls=0; const originalOverview=loadOverview; loadOverview=(...a)=>{window.qaOverviewCalls++;return originalOverview(...a)}; window.aksorsiaStudio.open('profiles')")
         chrome_page.wait_for("document.querySelector('#aksorsia-dialog').textContent.includes('Save handoff policy')")
+        assert chrome_page.eval("window.qaOverviewCalls") >= 1
         chrome_page.eval("window.confirm=()=>true; document.querySelectorAll('#aksorsia-dialog input[type=checkbox]').forEach(c=>c.checked=true)")
         chrome_page.eval("[...document.querySelectorAll('#aksorsia-dialog button')].find(b=>b.textContent==='Save handoff policy').click()")
         chrome_page.wait_for("document.querySelector('#aksorsia-dialog').textContent.includes('Official OAuth handoff enabled')")

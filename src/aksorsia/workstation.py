@@ -38,7 +38,7 @@ def profiles() -> dict[str, Any]:
         "quota": None, "quota_note": "Account-wide remaining quota is not exposed by the documented API. "
         "Use ChatGPT Settings → Usage. Local session tokens are available in Settings → Usage.",
         "switch_note": "Manual switching completes official OAuth before changing the active registration. "
-        "No automatic rotation or quota bypass."}
+        "No silent token swap or billing fallback; automatic OAuth handoff requires separate opt-in."}
 
 
 def label_profile(key: str, label: str) -> dict[str, Any]:

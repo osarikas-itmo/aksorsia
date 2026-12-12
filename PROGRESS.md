@@ -66,3 +66,19 @@
 - Отдельный unpacked desktop собран в `desktop/dist/linux-unpacked/aksorsia-desktop` (около 349 MiB).
   CLI bundle — `desktop/runtime/aksorsia/aksorsia`. Реальный bundled Wayland smoke прошёл.
 - Повторная проверка `uv tool list`: оригинальный `freehand-ai 0.1.5` сохранён.
+
+## Итоговая проверка поставки
+
+- Широкий core-прогон в трёх shards: **2285 passed, 5 skipped, 0 failed**
+  (779 + 736 + 770 passed; verification.log). Browser tests запускаются отдельно.
+- **5/5 browser tests passed** на реальном Chromium/Electron: включая три профиля через UI
+  и refresh моделей/готовности чата после завершённого OAuth.
+- **33/33 provider tests passed**, Python 3.9 runtime import, pyflakes, diff whitespace checks.
+- Native recovery парит video_metadata/video_read outputs без потери wire types/compression.
+- Standalone CLI умеет читать реальный MP4 и обнаруживает оба встроенных Skills без symlink.
+- Последний standalone Wayland smoke и HTTP identity/assets check прошли с отдельным временным home.
+  Безвредные системные Gtk/Vulkan warnings не мешают загрузке/воспроизведению; sandbox не отключался.
+- 41 desktop updater/release library tests и build-dependencies прошли; updater fork отключён.
+- Git remote `upstream`: fetch разрешён, push URL — DISABLED; публикаций и реальных платных запросов не было.
+- Все существенные изменения закоммичены; README, TESTING, ACCOUNTS, MULTIMODALITY и ROADMAP
+  отделяют реализованное от непроверенных на реальном аккаунте/ASR функций.

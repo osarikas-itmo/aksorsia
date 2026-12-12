@@ -10,7 +10,7 @@
     const mark = el("img", "ax-app-mark"); mark.src = "/aksorsia-mark.svg"; mark.alt = "";
     sidebarBrand.replaceChildren(mark, el("span", "ax-wordmark", "Aksorsia"));
   }
-  let page = "media", timer = null, uploading = false, report = null;
+  let page = "media", timer = null, uploading = false, report = null, refreshedAccount = null;
   const heading = el("header", "ax-heading");
   const head = aksorsiaHead();
   const words = el("div");
@@ -107,6 +107,11 @@
   async function drawProfiles() {
     const data = await api("/api/aksorsia/profiles");
     if (page !== "profiles" || !dialog.open) return;
+    if (data.signin?.done && data.active && refreshedAccount !== data.active) {
+      refreshedAccount = data.active;
+      await loadOverview();
+      if (!view.session) log.replaceChildren(welcome(true));
+    }
     body.append(el("h3", "", "Your accounts, explicitly selected"), info(data.switch_note),
       btn("Add a ChatGPT account", () => authorize({ action: "add" })));
     if (!data.accounts.length) body.append(el("p", "", "No accounts yet. Sign in using the official browser flow."));
