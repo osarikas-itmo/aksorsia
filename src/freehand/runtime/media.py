@@ -173,7 +173,10 @@ def sample(path: Path, output: Path, start: float = 0, duration: float = 30, cou
 def expand(root: Path, text: str, cfg: dict[str, Any]) -> list[dict[str, Any]]:
     """Only explicit prepared, session-owned attachments become multimodal context."""
     parts = []
-    for key in dict.fromkeys(MARKER.findall(text)):
+    keys = list(dict.fromkeys(MARKER.findall(text)))
+    if len(keys) > 8:
+        raise MediaError("Attach at most eight media files per message.")
+    for key in keys:
         folder = (root / "attachments" / key).resolve()
         if folder.parent != (root / "attachments").resolve():
             raise MediaError("Invalid media attachment.")
@@ -205,6 +208,8 @@ def expand(root: Path, text: str, cfg: dict[str, Any]) -> list[dict[str, Any]]:
                     raise MediaError("Invalid attachment frame.")
                 parts += [{"type": "input_text", "text": f"Video frame at {f['timestamp_seconds']:.3f} seconds"},
                           {"type": "input_image", "image_url": data_url("image/jpeg", p.read_bytes())}]
+    if sum(len(str(p.get("image_url") or p.get("audio_url") or "")) for p in parts) > MAX_RESULT:
+        raise MediaError("Prepared media exceeds the 24 MiB context budget; use fewer or smaller frames.")
     return parts
 
 

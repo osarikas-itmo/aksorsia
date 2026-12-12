@@ -709,9 +709,14 @@ def fork(d: Path, items: list[dict[str, Any]] | None = None, messages: list[dict
     for name in ("config.json", "prompt.md", "snapshots.json"):
         if (d / name).exists():
             shutil.copy2(d / name, new / name)
-    for name in ("images", "snapshots.git"):
+    for name in ("images", "snapshots.git", "attachments"):
         if (d / name).is_dir():
             shutil.copytree(d / name, new / name)
+    if (new / "attachments").is_dir():
+        # The cloned attachment owns its frame paths; it must survive trashing the original session.
+        for path in (new / "attachments").glob("*/manifest.json"):
+            raw = path.read_text(encoding="utf-8")
+            path.write_text(raw.replace(str(d / "attachments"), str(new / "attachments")), encoding="utf-8")
     (new / "log").mkdir(exist_ok=True)
     if (d / "log" / "journal.jsonl").exists():
         shutil.copy2(d / "log" / "journal.jsonl", new / "log" / "journal.jsonl")
@@ -731,7 +736,7 @@ def fork(d: Path, items: list[dict[str, Any]] | None = None, messages: list[dict
             messages = []
     _atomic_write_json(new / "messages.json", messages)
     (new / ".state").mkdir(exist_ok=True)
-    meta = {**meta, "status": "idle", "finish_summary": None}
+    meta = {**meta, "status": "idle", "finish_summary": None, "account_usage": {}}
     _atomic_write_json(new / ".state" / "meta.json", meta)
     copy = Agent(new)                               # writes the transcript with its hash and last good copy
     copy.log_to_stderr = False

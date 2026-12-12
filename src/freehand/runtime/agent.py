@@ -1675,7 +1675,7 @@ class Agent:
             self.save_transcript()
 
     def submit(self, text: str, images: list[dict[str, Any]] | None = None, clear_cancel: bool = True,
-               on_cancel: Callable[[], None] | None = None) -> tuple[str, str]:
+               on_cancel: Callable[[], None] | None = None, resume: bool = False) -> tuple[str, str]:
         """Interactive: add the person's message (and any images) and run one turn. Returns (status, summary or reply
         text). A turn the person stops is tidied here (*on_cancel*, by default interrupted()) before Cancelled or
         KeyboardInterrupt goes on to the caller."""
@@ -1687,8 +1687,11 @@ class Agent:
                 self._check_cancel()
                 self.load_transcript_if_edited(when="between turns")    # e.g. edited by the person with /context
                 self.flush_notes()
-                self.items.append(self.provider.user(self.user_parts(text, images)))
-                self.journal("user", text=text, images=len(images or []))
+                if resume and (text or images):
+                    raise ValueError("Resuming a saved task must not include a new user message.")
+                if not resume:
+                    self.items.append(self.provider.user(self.user_parts(text, images)))
+                    self.journal("user", text=text, images=len(images or []))
                 self.meta["status"] = "running"
                 self.save_transcript()
                 status, summary = self.run_turn(interactive=True)

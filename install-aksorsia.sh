@@ -21,7 +21,7 @@ exe=(root+'/.venv/bin/aksorsia').replace('\\','\\\\').replace('"','\\"').replace
 p=Path.home()/'.local/share/applications/aksorsia.desktop'
 p.write_text('[Desktop Entry]\nType=Application\nName=Aksorsia\nGenericName=AI Workstation\n'
              'Comment=Code, motion and sound — by Osarikas\nExec="'+exe+'" desktop\nIcon=aksorsia\n'
-             'Terminal=false\nCategories=Development;AudioVideo;Graphics;\nStartupWMClass=Aksorsia\n'
+             'Terminal=false\nCategories=Development;\nStartupWMClass=Aksorsia\n'
              'Keywords=AI;Code;Animation;Osarikas;\n')
 p.chmod(0o644)
 PY

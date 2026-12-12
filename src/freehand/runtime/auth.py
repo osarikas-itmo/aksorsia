@@ -64,6 +64,12 @@ class NeedLogin(AuthError):
 _PRIVATE_HOMES: set[str] = set()
 
 
+def user_agent() -> str:
+    if os.environ.get("AKSORSIA_APP") == "1":
+        return "aksorsia/" + os.environ.get("AKSORSIA_VERSION", "0.2.0")
+    return USER_AGENT
+
+
 def home() -> Path:
     """$FREEHAND_HOME (default ~/.freehand), kept private to its owner (0700) like ~/.ssh.
 
@@ -113,14 +119,14 @@ def error_code(body: str) -> str | None:
 def post_form(url: str, fields: dict[str, str], timeout: float = 60) -> dict[str, Any]:
     req = urllib.request.Request(url, data=urllib.parse.urlencode(fields).encode(), method="POST", headers={
         "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json",
-        "User-Agent": USER_AGENT})
+        "User-Agent": user_agent()})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         raw = resp.read()
     return json.loads(raw) if raw.strip() else {}
 
 
 def get_json(url: str, token: str | None = None, timeout: float = 60) -> Any:
-    headers = {"Accept": "application/json", "User-Agent": USER_AGENT}
+    headers = {"Accept": "application/json", "User-Agent": user_agent()}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout) as resp:
@@ -374,7 +380,7 @@ def login(store: Store, *, new_account: bool = False, port: int = DEFAULT_PORT,
             if existing.get("email"):
                 params["login_hint"] = existing["email"]
         else:
-            params["agent_name_hint"] = AGENT_NAME          # first registration only
+            params["agent_name_hint"] = "Aksorsia" if os.environ.get("AKSORSIA_APP") == "1" else AGENT_NAME          # first registration only
         url = f"{auth_base()}/api/accounts/authorize?{urllib.parse.urlencode(params)}"
         notify(f"Continue with ChatGPT in your browser. If it does not open, visit:\n{url}")
         if open_browser is None:

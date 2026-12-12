@@ -13,17 +13,9 @@ def bootstrap() -> Path:
     if root == (Path.home() / ".freehand").resolve():
         raise ValueError("AKSORSIA_HOME must not point at the FreeHand installation.")
     os.environ["AKSORSIA_APP"] = "1"
+    os.environ["AKSORSIA_VERSION"] = __version__
     os.environ["AKSORSIA_HOME"] = str(root)
     os.environ["FREEHAND_HOME"] = str(root)
-    from freehand.runtime import auth
-    from freehand import brand
-    auth.AGENT_NAME = "Aksorsia"
-    auth.USER_AGENT = f"aksorsia/{__version__}"
-    brand.NAME = "Aksorsia"
-    brand.SLOGAN = "Your work. Your tools. Your context."
-    brand.MARK = [" ▄████▄ ", " █ ▀▀ █ ", " █ ▄▄ █ ", " ▀████▀ "]
-    brand.ALONG = [" 000000 "] * 4
-    brand.WIDTH = 8
     return root
 
 
@@ -46,5 +38,9 @@ def main(argv: list[str] | None = None) -> int:
     if raw and raw[0] == "media":
         from aksorsia.media_cli import main as media_main
         return media_main(raw[1:])
+    if raw in (["--help"], ["-h"]):
+        print("Aksorsia — Osarikas' AI workstation\n"
+              "Extra commands: desktop [--smoke], media {inspect,sample,transcribe}.\n"
+              "State: ~/.aksorsia (override: AKSORSIA_HOME).\n")
     from freehand.cli import main as upstream_main
-    return upstream_main(raw)
+    return upstream_main() if argv is None else upstream_main(raw)

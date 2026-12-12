@@ -46,3 +46,23 @@
 - npm audit: только существующее reviewed upstream-исключение GHSA-c6wh-w8c3-cv3g для build-time glob 7.2.3;
   без непросмотренных advisory. Desktop build-dependencies и 41 updater/release library test прошли.
   Сам upstream updater в Aksorsia отключён.
+
+## Дополнение по аккаунтам и финализация
+
+- По дополнительному запросу Osarikas добавлен **opt-in автоматический OAuth-handoff**.
+  Выбирает следующий разрешённый профиль после hard ChatGPT usage limit, проходит официальный
+  OAuth выбранного client_id, проверяет scopes/identity и неизменность transcript/config/prompt,
+  затем продолжает исходную задачу без искусственного user message.
+- Это не бесшумный swap сохранённых токенов: браузерное подтверждение может потребоваться.
+  Все профили можно сохранить заранее. Автоматический handoff по умолчанию выключен.
+- Исключены transient errors/401/refusal/context overflow, повтор exhausted-профилей,
+  API-key/другой billing fallback. При исчерпании выбранного списка — остановка, не цикл.
+- Допустимость конкретного quota-based сценария в условиях плана/workspace не гарантируется;
+  само наличие нескольких оплаченных подписок не объявляется нарушением. См. ACCOUNTS.md.
+- OAuth-handoff протестирован на fake issuer/token endpoint с настоящими PKCE/state/nonce checks;
+  Controller resume → fake Responses проверен на отсутствие дополнительного user message.
+- Исправлено сохранение локальных media frames в fork сессии; local per-profile usage при fork не удваивается.
+- Установлены `~/.local/bin/aksorsia`, `~/.local/share/applications/aksorsia.desktop`, иконка и два Skills.
+- Отдельный unpacked desktop собран в `desktop/dist/linux-unpacked/aksorsia-desktop` (около 349 MiB).
+  CLI bundle — `desktop/runtime/aksorsia/aksorsia`. Реальный bundled Wayland smoke прошёл.
+- Повторная проверка `uv tool list`: оригинальный `freehand-ai 0.1.5` сохранён.

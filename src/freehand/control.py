@@ -205,6 +205,7 @@ class Controller:
         self.fresh = not resumed or not self.agent.items
         self.snaps = Snapshots(session_dir, Path(self.agent.cfg.get("workdir") or cwd))
         self.listeners: list[Callable[[dict[str, Any]], Any]] = []
+        self.service_events: Callable[[dict[str, Any]], Any] | None = None
         self.lock = threading.RLock()
         self.busy = False
         self.stopping = False
@@ -270,7 +271,7 @@ class Controller:
             self.seq += 1
             event = {**event, "seq": self.seq}
             self.buffer.append(event)
-            listeners = list(self.listeners)
+            listeners = [*self.listeners, *([self.service_events] if self.service_events else [])]
         for listener in listeners:
             try:
                 listener(event)
@@ -552,6 +553,26 @@ class Controller:
         self.worker.start()
         return "started"
 
+    def resume_after_limit(self) -> None:
+        """Resume the saved transcript after validated account handoff; do not forge a user message."""
+        with self.lock:
+            if self.busy or self.locked_elsewhere():
+                raise ControlError("This conversation is busy.")
+            if self.agent.meta.get("status") != "stopped_usage_limit":
+                raise ControlError("The conversation is no longer paused at a usage limit.")
+            problem = session.credentials_problem(self.agent.cfg)
+            if problem:
+                raise ControlError(problem)
+            self.invalidate_suggestion()
+            self.agent.reset_cancel()
+            self.stopping = False
+            self.busy = True
+            self.asked_at = time.time()
+        self.emit({"type": "handoff_resume", "state": self.state()})
+        self.worker = threading.Thread(target=self.work, args=("", [], True), daemon=True,
+                                       name="aksorsia-resume")
+        self.worker.start()
+
     def forget_waiting(self, text: str, mode: str, latest: bool = False) -> dict[str, Any] | None:
         """Delivery and withdrawal must not consume an identical message queued in the other mode."""
         indices = range(len(self.waiting) - 1, -1, -1) if latest else range(len(self.waiting))
@@ -602,11 +623,13 @@ class Controller:
         """The messages the person sent as turns (not the ones delivered mid-turn), oldest first."""
         return [e for e in export.timeline(self.dir) if e["kind"] == "user" and not e.get("queued")]
 
-    def work(self, text: str, images: list[tuple[str, bytes]]) -> None:
+    def work(self, text: str, images: list[tuple[str, bytes]], resume: bool = False) -> None:
         try:
             message: str | None = text
-            while message:
-                if not self.turn(message, images):
+            while message or resume:
+                continuation, resume = resume, False
+                ok = self.turn(message or "", images, resume=True) if continuation else self.turn(message or "", images)
+                if not ok:
                     break
                 with self.lock:
                     leftovers = self.agent.take_pending(limit=1)
@@ -661,7 +684,7 @@ class Controller:
                 return str(exc)
         return None
 
-    def turn(self, text: str, images: list[tuple[str, bytes]]) -> bool:
+    def turn(self, text: str, images: list[tuple[str, bytes]], resume: bool = False) -> bool:
         self.agent.sync()                    # turns run meanwhile by another Freehand on this session come first
         asked, at, sent = text, len(self.agent.items), time.time()
         snap: dict[str, Any] = {}
@@ -670,10 +693,11 @@ class Controller:
         def record(commit: str | None) -> None:
             snap["commit"] = commit
             with self.lock:
-                self.save_messages(self.messages()
-                                   + [{"items": at, "commit": commit, "text": asked[:4000], "time": sent}])
+                if asked:
+                    self.save_messages(self.messages()
+                                       + [{"items": at, "commit": commit, "text": asked[:4000], "time": sent}])
         # the snapshot of the files is taken while the model is first called: commands wait for it, the model does not
-        ready = self.snaps.checkpoint_async(asked.splitlines()[0][:80], record)
+        ready = self.snaps.checkpoint_async(asked.splitlines()[0][:80] if asked else "Resume saved task", record)
         self._last_snap = ready
         self.agent.tools_gate = ready
         parts = []
@@ -707,7 +731,7 @@ class Controller:
                 self.agent.save_meta()
 
         try:
-            status, summary = self.agent.submit(text, [p for p in parts if p], clear_cancel=False, on_cancel=stopped)
+            status, summary = self.agent.submit(text, [p for p in parts if p], clear_cancel=False, on_cancel=stopped, resume=resume)
         except (Cancelled, KeyboardInterrupt):
             self._said = ""
             pending = self.agent.take_pending()
@@ -1037,7 +1061,7 @@ class Controller:
         for name in ("config.json", "prompt.md", "snapshots.json"):
             if (self.dir / name).exists():
                 shutil.copy2(self.dir / name, d / name)
-        for name in ("images", "snapshots.git"):
+        for name in ("images", "snapshots.git", "attachments"):
             if (self.dir / name).is_dir():
                 shutil.copytree(self.dir / name, d / name)
         (d / "log").mkdir(exist_ok=True)

@@ -252,6 +252,8 @@ class Hub:
         self.active = time.time()                    # the last request: a background server ends once idle
         self.workbench = workbench.Workbench(self)
         self.html_previews = HTMLPreviews()
+        from aksorsia.accounts import Handoff
+        self.handoff = Handoff(self)
         self.on_shutdown: Any = None                 # a background server: how /api/shutdown stops it
 
     def issue_ticket(self, scope: str, held: str = "") -> str:
@@ -315,6 +317,8 @@ class Hub:
                 if "/" in sid or sid in (".", "..") or not (d / "session.json").is_file():
                     raise ApiError(404, "No such session.")
                 self.controllers[sid] = Controller(d, Path(session.info(d).get("cwd") or self.cwd))
+                c = self.controllers[sid]
+                c.service_events = lambda event, c=c: self.handoff.on_event(c, event)
             return self.controllers[sid]
 
     def listed_sessions(self) -> list[dict[str, Any]]:
@@ -646,10 +650,12 @@ class Hub:
         it is done."""
         with self._signin_lock:
             if self.signin and not (self.signin.get("done") or self.signin.get("error")):
-                return dict(self.signin)
+                if self.signin.get("account_id") != account_id:
+                    raise ApiError(409, "Another account authorization is already in progress.")
+                return self.signin
             if self.busy():
                 raise ApiError(409, "Stop running turns before changing the ChatGPT account.")
-            state: dict[str, Any] = {"url": None, "error": None, "done": False, "service": "chatgpt"}
+            state: dict[str, Any] = {"url": None, "error": None, "done": False, "service": "chatgpt", "account_id": account_id}
             self.signin = state
         ready = threading.Event()
 
@@ -768,6 +774,8 @@ class Hub:
             self.list_project(cwd, True)              # worked in again: it is a project of the sidebar again
         with self.lock:
             self.controllers[d.name] = Controller(d, Path(session.info(d)["cwd"]))
+            c = self.controllers[d.name]
+            c.service_events = lambda event, c=c: self.handoff.on_event(c, event)
             return self.controllers[d.name]
 
 
@@ -906,7 +914,7 @@ class Handler(BaseHTTPRequestHandler):
         parts = [p for p in path.split("/") if p]
         if parts == ["api", "aksorsia", "profiles"]:
             from aksorsia.workstation import profiles
-            self.json({**profiles(), "signin": {k: hub.signin.get(k) for k in ("url", "error", "done")}})
+            self.json({**profiles(), "handoff": hub.handoff.status(), "signin": {k: hub.signin.get(k) for k in ("url", "error", "done")}})
             return
         if parts == ["api", "aksorsia", "resources"]:
             from aksorsia.workstation import resources
@@ -1181,6 +1189,11 @@ class Handler(BaseHTTPRequestHandler):
         if parts == ["api", "aksorsia", "profiles"]:
             from aksorsia.workstation import label_profile
             action = data.get("action")
+            if action == "handoff":
+                try:
+                    return hub.handoff.configure(data)
+                except ValueError as exc:
+                    raise ApiError(400, str(exc)) from None
             if action == "label":
                 try:
                     return label_profile(str(data.get("id") or ""), data.get("label"))
@@ -1282,6 +1295,8 @@ class Handler(BaseHTTPRequestHandler):
                 linked_file_action(path, action, browser_url=url, editor=str(data.get("editor", "code")))
                 return {"ok": True}
             if action == "message":
+                if hub.handoff.pending():
+                    raise ApiError(409, "Official account handoff is in progress. Disable it in Account settings to send a new task.")
                 images = []
                 for img in (data.get("images") or [])[:IMAGES_MAX]:
                     try:

@@ -191,3 +191,13 @@ def test_agent_executes_video_reads_and_replays_results_in_call_order(clip, tmp_
         assert not any(it["type"] == "function_call_output" for it in replay)
     finally:
         srv.close()
+
+
+def test_forked_session_keeps_independent_media_sources(clip, tmp_path):
+    root = session.create(tmp_path, interactive=True, web=True)
+    c = fake_controller(root)
+    a = workstation.prepare(c, {"frames": 2, "duration": 1}, clip)
+    clone = session.fork(root)
+    shutil.rmtree(root)
+    parts = media.expand(clone, a["text"], {"provider": providers.RESPONSES})
+    assert sum(p["type"] == "input_image" for p in parts) == 2
