@@ -14,5 +14,5 @@ CPU-декодирование, максимум два потока FFmpeg, о�
 ZERO FRAME: read-only discovery + Skill, без автоматического запуска моделей TTS/ASR.
 
 Обновления: `git fetch upstream`, отдельная интеграционная ветка, merge upstream/main,
-проверки, затем merge в aksorsia/main. Не использовать upstream self-updater: он заменяет
-приложение FreeHand. Публикация/remote origin не настроены, push не выполняется.
+проверки, затем merge в main. Не использовать upstream self-updater: он заменяет
+приложение FreeHand. Изменения Aksorsia публикуются в `origin/main`.

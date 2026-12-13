@@ -97,7 +97,7 @@ Python-пакет `freehand` сохранён как внутреннее ядр
 Внешнее имя приложения и команда — Aksorsia. Версия fork 0.2.0, upstream core 0.1.5.
 
 Автоматический установщик/обновлятор FreeHand **не используется**: `aksorsia update` даёт инструкции Git,
-а не заменяет приложение чужим бинарником. Remote `upstream` настроен; публикации не было.
+а не заменяет приложение чужим бинарником. Основная ветка — `main` в [Aksorsia](https://github.com/osarikas-itmo/aksorsia).
 
 - [Аккаунты и автоматический OAuth-handoff](docs/aksorsia/ACCOUNTS.md)
 - [Архитектура](docs/aksorsia/ARCHITECTURE.md)
